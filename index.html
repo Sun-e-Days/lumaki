@@ -187,7 +187,9 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <label>Voice<select id="voice"><option value="">Default voice</option><option value="male">Male</option><option value="female">Female</option><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option><option value="rounded">Rounded</option></select></label>
 <details class="more"><summary>Fine tune</summary><label class="ck first"><input type="checkbox" id="handsfree" checked>Open mic &mdash; talk freely, no tapping (tap Done to stop)</label>
 <div id="droidset" hidden><label class="first">Deeper or higher<input type="range" id="pitch" min="50" max="160" value="100"></label><label>Slower or faster<input type="range" id="pace" min="60" max="150" value="100"></label><div class="row"><button id="tryvoice">Hear the voice</button></div><label id="bstate">Brain</label><div class="row"><button id="bchange">Change brain</button></div><div class="row"><button id="aopen">Use my own AI agent</button></div><div class="row"><button id="readimg">Let it read an image</button></div><input type="file" accept="image/*" id="readfile" hidden><p class="tip" id="readstate" hidden style="cursor:pointer;color:#f3aa4a"></p></div>
-<p class="tip" id="aitip">Answers are written by Claude, an AI, using your Claude account.</p></details></div>
+<p class="tip" id="aitip">Answers are written by Claude, an AI, using your Claude account.</p>
+<div class="row"><button id="resetapp" type="button">&#8635; Reset if it freezes or looks off</button></div>
+<p class="tip" id="resettip" hidden></p></details></div>
 </div><div id="tabs" role="tablist" aria-label="Lumaki tools"><button role="tab" aria-controls="p-photos" data-p="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17l5-4 3.5 2.5L16 12l4.5 4"/></svg>Photo</button><button role="tab" aria-controls="p-dots" data-p="dots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/></svg>Pieces</button><button role="tab" aria-controls="p-colour" data-p="colour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s6.5 6.6 6.5 11a6.5 6.5 0 0 1-13 0c0-4.4 6.500-11 6.500-11z"/></svg>Color</button><button role="tab" aria-controls="p-sound" data-p="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/></svg>Sound</button><button role="tab" aria-controls="p-talk" data-p="talk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>Talk</button></div></div>
 <script>
 const HOSTED=true,FILES={};document.body.classList.add('hosted');const addScript=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)});
@@ -198,5 +200,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="models.js"></script><script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=7a59fd28"></script>
+<script src="lumaki.js?v=63389922"></script>
 </body></html>
