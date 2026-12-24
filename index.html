@@ -156,6 +156,8 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <div id="top"><button id="png"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>Save</button><button id="rec"><svg viewBox="0 0 24 24" aria-hidden="true"><circle id="recdot" cx="12" cy="12" r="7"/></svg><span id="rect">Record</span></button><button id="resettop" title="Reset if it freezes or looks off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg>Reset</button></div>
 <div id="ui"><div id="body">
 <div class="pg" id="p-photos" role="tabpanel"><div class="strip"><button class="main" id="add"><b>+</b><span>Add</span></button><div id="thumbs"></div></div><input type="file" id="file" accept="image/*" multiple hidden>
+<div class="row"><p class="tip" style="margin:4px 0">Starter faces</p></div><div class="strip" id="presets"></div>
+<label>When you have a few: <select id="facemode"><option value="one">Stay on one</option><option value="cycle">Cycle through all</option><option value="shuffle">Shuffle all</option></select></label>
 <div id="item" hidden><div class="row" id="markr"><button id="mark">Show me the face</button></div>
 <details class="more"><summary>Edit this photo</summary>
 <label class="first">Name<input type="text" id="name" maxlength="60"></label><label>Line under it<input type="text" id="sub" maxlength="90"></label>
@@ -201,5 +203,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="models.js"></script><script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=f365bcad"></script>
+<script src="lumaki.js?v=dfc54bb0"></script>
 </body></html>
