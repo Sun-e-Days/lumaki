@@ -49,7 +49,7 @@ body:not(.open) #body{transform:translateY(40px);opacity:0;visibility:hidden;poi
 #add,#thumbs button{width:68px;height:68px;border-radius:14px;padding:0;flex:none}#add{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;gap:1px;line-height:1.1}#add b{font-size:26px;font-weight:400;line-height:1}#thumbs button{background-size:cover;background-position:center}#thumbs button.on{border-color:#ffbd7a;box-shadow:0 0 0 2px #ffbd7a}
 #pieces button{width:82px;height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0;border-radius:14px;font-size:13px}#pieces svg{width:26px;height:26px;fill:currentColor}#pieces button[aria-pressed=true]{background:#e8a566;color:#140c05;border-color:#e8a566}@media(min-width:480px){#pieces button{flex:1}}
 .chips button{width:auto;min-height:40px;padding:0 15px;border-radius:20px;white-space:nowrap;font-size:14px}.chips button[aria-pressed=true]{background:#3b2c1c;border-color:#e8a566;color:#ffd3a4}
-#looks button{width:46px;height:46px;border-radius:50%;padding:0;color:#fff;font-weight:700;font-size:20px;text-shadow:0 0 3px #000;border:2px solid #0f0e0d;box-shadow:0 0 0 1px #3a3835}#looks button.on{box-shadow:0 0 0 2.5px #ffbd7a}#lname{color:#f3efe8}
+#looks button,#letterlooks button{width:46px;height:46px;border-radius:50%;padding:0;color:#fff;font-weight:700;font-size:20px;text-shadow:0 0 3px #000;border:2px solid #0f0e0d;box-shadow:0 0 0 1px #3a3835}#looks button.on,#letterlooks button.on{box-shadow:0 0 0 2.5px #ffbd7a}#lname,#lname2{color:#f3efe8}
 .big{display:flex;gap:10px}.big button{flex:1;min-height:52px;border-radius:14px;padding:6px 8px;font-size:14px}
 .sub{display:flex;justify-content:space-between;margin:12px 0 6px;color:#aaa59d;font-size:14px}.sub.first{margin-top:0}
 details.more{margin-top:12px;border-top:1px solid #2b2a28}details.more summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;cursor:pointer;color:#d6d1c9;list-style:none;font-size:14px;margin-bottom:-8px}details.more summary::-webkit-details-marker{display:none}details.more summary:after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}details.more[open] summary:after{transform:rotate(225deg) translate(-3px,-3px)}details.more[open] summary{margin-bottom:0}
@@ -182,7 +182,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <input type="text" id="texttext" maxlength="40" placeholder="Type a name or words" style="display:block;width:100%;box-sizing:border-box;color:#dedbd5;background:#1b1a19;border:1px solid #3a3835;border-radius:6px;padding:12px 13px;font-size:16px">
 <div class="row" style="gap:8px;margin-top:8px;align-items:stretch"><button id="textfront" class="main" style="flex:1;min-width:0">In front of photo</button><button id="textgo" style="flex:1;min-width:0">Words only</button></div>
 <label style="margin-top:8px">Font<select id="textfont"><option value="system-ui,Arial,sans-serif">Bold</option><option value="Georgia,serif">Serif</option><option value="Impact,Haettenschweiler,sans-serif">Impact</option><option value="'Courier New',monospace">Mono</option><option value="'Comic Sans MS',cursive">Rounded</option><option value="'Brush Script MT',cursive">Script</option><option value="Papyrus,fantasy">Fancy</option></select></label>
-<div class="sub">Color</div><div class="strip" id="letterlooks"></div>
+<div class="sub">Color <span id="lname2" style="font-weight:400;color:#aaa59d"></span></div><div class="strip" id="letterlooks"></div>
 <label>Letter size<input type="range" id="lettersize" min="50" max="160" value="100"></label>
 <label class="ck"><input type="checkbox" id="lettersrando">Randomize colors &amp; sizes as it moves</label>
 <label class="ck"><input type="checkbox" id="showname">Show the photo&rsquo;s name on screen</label>
@@ -215,5 +215,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="models.js"></script><script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=36060d7f"></script>
+<script src="lumaki.js?v=f013acd1"></script>
 </body></html>
