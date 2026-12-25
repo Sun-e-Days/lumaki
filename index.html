@@ -159,10 +159,10 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <div class="row"><p class="tip" id="presethead" style="margin:4px 0">Starter faces &mdash; tap one to begin</p></div><div class="strip" id="presets"></div>
 <div class="row"><p class="tip" id="makehead" style="margin:8px 0 2px">Create one with your AI &mdash; tap a style</p></div><div class="strip" id="makechips"></div>
 <label>When you have a few: <select id="facemode"><option value="one">Stay on one</option><option value="cycle">Cycle through all</option><option value="shuffle">Shuffle all</option></select></label>
-<p class="tip" style="margin:14px 0 5px;color:#ffd3a4;font-weight:700;font-size:14px">Type words to show as dots &mdash; no photo needed</p>
-<div class="row" style="gap:6px;align-items:center"><input type="text" id="texttext" maxlength="40" placeholder="Type a name or words" style="flex:1;min-width:0;color:#dedbd5;background:#1b1a19;border:1px solid #3a3835;border-radius:6px;padding:11px 12px;font-size:15px"><button id="textgo" class="main">Show</button></div>
-<label style="margin-top:7px">Font&nbsp; <select id="textfont"><option value="system-ui,Arial,sans-serif">Bold</option><option value="Georgia,serif">Serif</option><option value="Impact,Haettenschweiler,sans-serif">Impact</option><option value="'Courier New',monospace">Mono</option><option value="'Comic Sans MS',cursive">Rounded</option><option value="'Brush Script MT',cursive">Script</option><option value="Papyrus,fantasy">Fancy</option></select></label>
-<label class="ck" style="margin-top:9px"><input type="checkbox" id="showname">Show the name on screen</label>
+<p class="tip" style="margin:16px 0 6px;color:#ffd3a4;font-weight:700;font-size:14px">Type words to show as dots &mdash; no photo needed</p>
+<input type="text" id="texttext" maxlength="40" placeholder="Type a name or words" style="display:block;width:100%;box-sizing:border-box;color:#dedbd5;background:#1b1a19;border:1px solid #3a3835;border-radius:6px;padding:12px 13px;font-size:16px">
+<div class="row" style="gap:8px;margin-top:8px;align-items:stretch"><select id="textfont" style="flex:1;min-width:0"><option value="system-ui,Arial,sans-serif">Font: Bold</option><option value="Georgia,serif">Font: Serif</option><option value="Impact,Haettenschweiler,sans-serif">Font: Impact</option><option value="'Courier New',monospace">Font: Mono</option><option value="'Comic Sans MS',cursive">Font: Rounded</option><option value="'Brush Script MT',cursive">Font: Script</option><option value="Papyrus,fantasy">Font: Fancy</option></select><button id="textgo" class="main" style="flex:1;min-width:0">Show it</button></div>
+<label class="ck" style="margin-top:10px"><input type="checkbox" id="showname">Show the name on screen</label>
 <div id="item" hidden><div class="row" id="markr"><button id="mark">Show me the face</button></div>
 <details class="more"><summary>Edit this photo</summary>
 <label class="first">Name<input type="text" id="name" maxlength="60"></label><label>Line under it<input type="text" id="sub" maxlength="90"></label>
@@ -209,5 +209,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="models.js"></script><script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=a1667f9f"></script>
+<script src="lumaki.js?v=0bf47d20"></script>
 </body></html>
