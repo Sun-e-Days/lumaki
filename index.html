@@ -164,6 +164,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <label class="first">Where is it?<select id="akind"></select></label>
 <label id="aurlrow">Web address<input type="text" id="aurl" spellcheck="false" autocapitalize="off" placeholder="https://"></label>
 <label id="akeyrow">Key<input type="password" id="akey" autocomplete="new-password" placeholder="Paste your key"></label>
+<p class="tip" style="margin:4px 0 0;font-size:12px;color:#8f8a82">🔒 Your key is saved only in this browser, on this device &mdash; it&rsquo;s never sent to us or stored anywhere else.</p>
 <label id="amodelrow">Model<input type="text" id="amodel" list="amodels" spellcheck="false" autocapitalize="off" placeholder="Press Connect to see the list"><datalist id="amodels"></datalist></label>
 <p id="amsg" role="status"></p><button class="main" id="ago">Connect</button><button type="button" id="aoff" hidden>Go back to the built-in brain</button><button type="button" id="aclose">Close</button></form>
 <div id="looking" hidden><img id="lookpic" alt="What you are showing"><button id="lookx" aria-label="Put it away">&times;</button></div><input type="file" id="lookfile" accept="image/*" hidden>
@@ -230,6 +231,6 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
   const b=Uint8Array.from(atob(d),c=>c.charCodeAt(0));return new Response(b,{status:200,headers:{'content-type':k.endsWith('.json')?'application/json':'application/octet-stream'}})}
  return _fetch(u,o)};
 </script>
-<script src="models.js"></script><script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=dffb89e8"></script>
+<script src="human.js"></script><script src="words.js"></script>
+<script src="lumaki.js?v=1ea944c5"></script>
 </body></html>
