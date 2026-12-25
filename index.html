@@ -175,6 +175,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <label>How far they go<input type="range" id="swirl" min="20" max="160" value="100"></label>
 <label class="ck"><input type="checkbox" id="auto" checked>Move by themselves</label>
 <label id="gaprow">Time between moves<select id="gap"><option value="3">Every 3 seconds</option><option value="5" selected>Every 5 seconds</option><option value="10">Every 10 seconds</option></select></label>
+<label class="ck"><input type="checkbox" id="rando">Randomize everything (pieces, colors, sizes) as it moves</label>
 <p class="tip keys">Drag the picture to turn it. Space makes it move, C changes the color, H hides the bar, F goes full screen.</p></details></div>
 <div class="pg" id="p-colour" role="tabpanel" hidden><div class="sub first"><span id="lname"></span></div><div class="strip" id="looks"></div><label id="pickrow" hidden>Your color<input type="color" id="pick" value="#ff7a59"></label>
 <label>Brightness<input type="range" id="bright" min="50" max="200" value="100"></label></div>
@@ -204,5 +205,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="models.js"></script><script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=2ad9c52e"></script>
+<script src="lumaki.js?v=d300da2f"></script>
 </body></html>
