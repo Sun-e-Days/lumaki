@@ -142,7 +142,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 - Qwen3 language models, Copyright Alibaba Cloud. Downloaded only if you turn on
   the built-in voice chat.
 </pre></details></div></div>
-<canvas id="gl"></canvas><div id="cap"><b></b><span></span></div><div id="msg" role="status"></div><video id="share" muted playsinline></video><div id="sendbox" hidden role="status"><span id="sendtext"></span><button id="sendgo" class="main">Send it</button><button id="sendno">Close</button></div><div id="drop">Drop photos or a song or clip here</div>
+<canvas id="gl"></canvas><canvas id="textlayer" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div id="cap"><b></b><span></span></div><div id="msg" role="status"></div><video id="share" muted playsinline></video><div id="sendbox" hidden role="status"><span id="sendtext"></span><button id="sendgo" class="main">Send it</button><button id="sendno">Close</button></div><div id="drop">Drop photos or a song or clip here</div>
 <div id="brain" hidden><p id="bmsg"></p><div id="bbar" hidden><i></i></div><div id="bpick"><button class="main" id="bsmart">Smart</button><button id="blight">Light</button><button id="bown">Use my own AI agent</button></div><button id="bstop" hidden>Pause download</button><button id="bclose">Close</button></div>
 <div id="marker" hidden role="dialog" aria-label="Show me the face"><p><b>Show me the face</b><br>Drag the dots: both eyes, the two corners of the mouth, the chin, and the top of the head. Drag the middle-of-the-mouth dot up or down to curve the smile.</p><div id="mkbox"><canvas id="mkpic"></canvas><svg id="mkline" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div><button class="main" id="mkgo">That is the face</button><button id="mkno">Cancel</button></div>
 <form id="agent" hidden autocomplete="off"><p><b>Your own AI agent</b><br>I will be its face and voice.</p>
@@ -161,7 +161,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <label>When you have a few: <select id="facemode"><option value="one">Stay on one</option><option value="cycle">Cycle through all</option><option value="shuffle">Shuffle all</option></select></label>
 <p class="tip" style="margin:16px 0 6px;color:#ffd3a4;font-weight:700;font-size:14px">Type words to show as dots &mdash; no photo needed</p>
 <input type="text" id="texttext" maxlength="40" placeholder="Type a name or words" style="display:block;width:100%;box-sizing:border-box;color:#dedbd5;background:#1b1a19;border:1px solid #3a3835;border-radius:6px;padding:12px 13px;font-size:16px">
-<div class="row" style="gap:8px;margin-top:8px;align-items:stretch"><select id="textfont" style="flex:1;min-width:0"><option value="system-ui,Arial,sans-serif">Font: Bold</option><option value="Georgia,serif">Font: Serif</option><option value="Impact,Haettenschweiler,sans-serif">Font: Impact</option><option value="'Courier New',monospace">Font: Mono</option><option value="'Comic Sans MS',cursive">Font: Rounded</option><option value="'Brush Script MT',cursive">Font: Script</option><option value="Papyrus,fantasy">Font: Fancy</option></select><button id="textgo" class="main" style="flex:1;min-width:0">Show it</button></div>
+<div class="row" style="gap:8px;margin-top:8px;align-items:stretch"><select id="textfont" style="flex:1;min-width:0"><option value="system-ui,Arial,sans-serif">Font: Bold</option><option value="Georgia,serif">Font: Serif</option><option value="Impact,Haettenschweiler,sans-serif">Font: Impact</option><option value="'Courier New',monospace">Font: Mono</option><option value="'Comic Sans MS',cursive">Font: Rounded</option><option value="'Brush Script MT',cursive">Font: Script</option><option value="Papyrus,fantasy">Font: Fancy</option></select><button id="textgo" class="main" style="flex:1;min-width:0">Show it</button><button id="textfront" style="flex:1;min-width:0">In front</button></div>
 <label class="ck" style="margin-top:10px"><input type="checkbox" id="showname">Show the name on screen</label>
 <div id="item" hidden><div class="row" id="markr"><button id="mark">Show me the face</button></div>
 <details class="more"><summary>Edit this photo</summary>
@@ -209,5 +209,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="models.js"></script><script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=0fce9839"></script>
+<script src="lumaki.js?v=e5b0e55e"></script>
 </body></html>
