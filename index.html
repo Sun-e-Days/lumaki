@@ -159,10 +159,6 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <div class="row"><p class="tip" id="presethead" style="margin:4px 0">Starter faces &mdash; tap one to begin</p></div><div class="strip" id="presets"></div>
 <div class="row"><p class="tip" id="makehead" style="margin:8px 0 2px">Create one with your AI &mdash; tap a style</p></div><div class="strip" id="makechips"></div>
 <label>When you have a few: <select id="facemode"><option value="one">Stay on one</option><option value="cycle">Cycle through all</option><option value="shuffle">Shuffle all</option></select></label>
-<p class="tip" style="margin:16px 0 6px;color:#ffd3a4;font-weight:700;font-size:14px">Type words to show as dots &mdash; no photo needed</p>
-<input type="text" id="texttext" maxlength="40" placeholder="Type a name or words" style="display:block;width:100%;box-sizing:border-box;color:#dedbd5;background:#1b1a19;border:1px solid #3a3835;border-radius:6px;padding:12px 13px;font-size:16px">
-<div class="row" style="gap:8px;margin-top:8px;align-items:stretch"><select id="textfont" style="flex:1;min-width:0"><option value="system-ui,Arial,sans-serif">Font: Bold</option><option value="Georgia,serif">Font: Serif</option><option value="Impact,Haettenschweiler,sans-serif">Font: Impact</option><option value="'Courier New',monospace">Font: Mono</option><option value="'Comic Sans MS',cursive">Font: Rounded</option><option value="'Brush Script MT',cursive">Font: Script</option><option value="Papyrus,fantasy">Font: Fancy</option></select><button id="textgo" class="main" style="flex:1;min-width:0">Show it</button><button id="textfront" style="flex:1;min-width:0">In front</button></div>
-<label class="ck" style="margin-top:10px"><input type="checkbox" id="showname">Show the name on screen</label>
 <div id="item" hidden><div class="row" id="markr"><button id="mark">Show me the face</button></div>
 <details class="more"><summary>Edit this photo</summary>
 <label class="first">Name<input type="text" id="name" maxlength="60"></label><label>Line under it<input type="text" id="sub" maxlength="90"></label>
@@ -181,6 +177,16 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <label id="gaprow">Time between moves<select id="gap"><option value="3">Every 3 seconds</option><option value="5" selected>Every 5 seconds</option><option value="10">Every 10 seconds</option></select></label>
 <label class="ck"><input type="checkbox" id="rando">Randomize everything (pieces, colors, sizes) as it moves</label>
 <p class="tip keys">Drag the picture to turn it. Space makes it move, C changes the color, H hides the bar, F goes full screen.</p></details></div>
+<div class="pg" id="p-letters" role="tabpanel" hidden>
+<p class="tip" style="margin:2px 0 8px;color:#ffd3a4;font-weight:700;font-size:14px">Type words &mdash; put them in front of your photo, or show words on their own</p>
+<input type="text" id="texttext" maxlength="40" placeholder="Type a name or words" style="display:block;width:100%;box-sizing:border-box;color:#dedbd5;background:#1b1a19;border:1px solid #3a3835;border-radius:6px;padding:12px 13px;font-size:16px">
+<div class="row" style="gap:8px;margin-top:8px;align-items:stretch"><button id="textfront" class="main" style="flex:1;min-width:0">In front of photo</button><button id="textgo" style="flex:1;min-width:0">Words only</button></div>
+<label style="margin-top:8px">Font<select id="textfont"><option value="system-ui,Arial,sans-serif">Bold</option><option value="Georgia,serif">Serif</option><option value="Impact,Haettenschweiler,sans-serif">Impact</option><option value="'Courier New',monospace">Mono</option><option value="'Comic Sans MS',cursive">Rounded</option><option value="'Brush Script MT',cursive">Script</option><option value="Papyrus,fantasy">Fancy</option></select></label>
+<div class="sub">Color</div><div class="strip" id="letterlooks"></div>
+<label>Letter size<input type="range" id="lettersize" min="50" max="160" value="100"></label>
+<label class="ck"><input type="checkbox" id="lettersrando">Randomize colors &amp; sizes as it moves</label>
+<label class="ck"><input type="checkbox" id="showname">Show the photo&rsquo;s name on screen</label>
+<p class="tip" style="margin-top:8px">Tip: tap <b>In front</b> with the box empty to clear the words.</p></div>
 <div class="pg" id="p-colour" role="tabpanel" hidden><div class="sub first"><span id="lname"></span></div><div class="strip" id="looks"></div><label id="pickrow" hidden>Your color<input type="color" id="pick" value="#ff7a59"></label>
 <label>Brightness<input type="range" id="bright" min="50" max="200" value="100"></label></div>
 <div class="pg" id="p-sound" role="tabpanel" hidden><div class="big"><button id="song">Song or clip</button><button id="mic">Microphone</button><button id="comp">Listen to a tab</button><button id="carmode">Car mode</button></div>
@@ -199,7 +205,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <p class="tip" id="aitip">Answers are written by Claude, an AI, using your Claude account.</p>
 <div class="row"><button id="resetapp" type="button">&#8635; Reset if it freezes or looks off</button></div>
 <p class="tip" id="resettip" hidden></p></details></div>
-</div><div id="tabs" role="tablist" aria-label="Lumaki tools"><button role="tab" aria-controls="p-photos" data-p="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17l5-4 3.5 2.5L16 12l4.5 4"/></svg>Photo</button><button role="tab" aria-controls="p-dots" data-p="dots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/></svg>Pieces</button><button role="tab" aria-controls="p-colour" data-p="colour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s6.5 6.6 6.5 11a6.5 6.5 0 0 1-13 0c0-4.4 6.500-11 6.500-11z"/></svg>Color</button><button role="tab" aria-controls="p-sound" data-p="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/></svg>Sound</button><button role="tab" aria-controls="p-talk" data-p="talk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>Talk</button></div></div>
+</div><div id="tabs" role="tablist" aria-label="Lumaki tools"><button role="tab" aria-controls="p-photos" data-p="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17l5-4 3.5 2.5L16 12l4.5 4"/></svg>Photo</button><button role="tab" aria-controls="p-dots" data-p="dots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/></svg>Pieces</button><button role="tab" aria-controls="p-letters" data-p="letters"><svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" font-size="15" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none">Aa</text></svg>Letters</button><button role="tab" aria-controls="p-colour" data-p="colour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s6.5 6.6 6.5 11a6.5 6.5 0 0 1-13 0c0-4.4 6.500-11 6.500-11z"/></svg>Color</button><button role="tab" aria-controls="p-sound" data-p="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/></svg>Sound</button><button role="tab" aria-controls="p-talk" data-p="talk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>Talk</button></div></div>
 <script>
 const HOSTED=true,FILES={};document.body.classList.add('hosted');const addScript=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)});
 // Serve the built-in models from inside this file: nothing is ever downloaded or uploaded.
@@ -209,5 +215,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="models.js"></script><script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=8126cfd5"></script>
+<script src="lumaki.js?v=36060d7f"></script>
 </body></html>
