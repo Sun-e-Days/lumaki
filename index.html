@@ -2,6 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lumaki</title>
 <meta name="claude:search" content="Lumaki turns a photo into glowing dots, sand, hexagons or puzzle pieces that move, sing and talk. Talk or type to it and it answers aloud with moving lips, or play a song or clip and it lip syncs. A bar along the bottom holds photos, pieces, colors, sound and talk. Also called a particle portrait, talking head or audio visualiser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Fredoka:wght@600&family=Playfair+Display:wght@900&family=Bangers&family=Pacifico&family=Press+Start+2P&family=Black+Ops+One&family=Rye&family=Permanent+Marker&family=Bungee&family=Lobster&family=Bebas+Neue&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#c9c6c0;overflow:hidden;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}canvas#gl:active{cursor:grabbing}
@@ -194,7 +196,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <p class="tip" style="margin:2px 0 8px;color:#ffd3a4;font-weight:700;font-size:14px">Type words &mdash; put them in front of your photo, or show words on their own</p>
 <input type="text" id="texttext" maxlength="40" placeholder="Type a name or words" style="display:block;width:100%;box-sizing:border-box;color:#dedbd5;background:#1b1a19;border:1px solid #3a3835;border-radius:6px;padding:12px 13px;font-size:16px">
 <div class="row" style="gap:8px;margin-top:8px;align-items:stretch"><button id="textfront" class="main" style="flex:1;min-width:0">In front of photo</button><button id="textgo" style="flex:1;min-width:0">Words only</button></div>
-<label style="margin-top:8px">Font<select id="textfont"><option value="system-ui,Arial,sans-serif">Bold</option><option value="Georgia,serif">Serif</option><option value="Impact,Haettenschweiler,sans-serif">Impact</option><option value="'Courier New',monospace">Mono</option><option value="'Comic Sans MS',cursive">Rounded</option><option value="'Brush Script MT',cursive">Script</option><option value="Papyrus,fantasy">Fancy</option></select></label>
+<label style="margin-top:8px">Font<select id="textfont"><option value="system-ui,Arial,sans-serif">Plain</option><option value="'Anton',sans-serif">Tall Block</option><option value="'Bebas Neue',sans-serif">Condensed</option><option value="'Bungee',sans-serif">Chunky</option><option value="'Fredoka',sans-serif">Rounded</option><option value="'Playfair Display',serif">Elegant</option><option value="'Bangers',cursive">Comic</option><option value="'Permanent Marker',cursive">Marker</option><option value="'Pacifico',cursive">Script</option><option value="'Lobster',cursive">Fancy Script</option><option value="'Rye',cursive">Western</option><option value="'Black Ops One',cursive">Stencil</option><option value="'Press Start 2P',monospace">Pixel</option></select></label>
 <div class="sub">Color <span id="lname2" style="font-weight:400;color:#aaa59d"></span></div><div class="strip" id="letterlooks"></div>
 <label>Letter size<input type="range" id="lettersize" min="50" max="160" value="100"></label>
 <label>Movement &mdash; still to full buzz<input type="range" id="lettermove" min="0" max="100" value="35"></label>
@@ -229,5 +231,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="models.js"></script><script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=ccc1d65a"></script>
+<script src="lumaki.js?v=1979bec0"></script>
 </body></html>
