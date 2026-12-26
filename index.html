@@ -212,6 +212,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <label>3D depth<input type="range" id="depth" min="0" max="200" value="100"></label>
 <label>How far they go<input type="range" id="swirl" min="20" max="160" value="100"></label>
 <label class="ck"><input type="checkbox" id="auto" checked>Move by themselves</label>
+<label class="ck"><input type="checkbox" id="followon" checked>Turn to look at my finger or mouse</label>
 <label id="gaprow">Time between moves<select id="gap"><option value="3">Every 3 seconds</option><option value="5" selected>Every 5 seconds</option><option value="10">Every 10 seconds</option></select></label>
 <label class="ck"><input type="checkbox" id="rando">Randomize everything (pieces, colors, sizes) as it moves</label>
 <p class="tip keys">Drag the picture to turn it. Space makes it move, C changes the color, H hides the bar, F goes full screen.</p></details></div>
@@ -225,6 +226,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <label class="ck"><input type="checkbox" id="showweather">Show the weather</label>
 <label>Weather for<input type="text" id="wxcity" maxlength="60" autocomplete="off" placeholder="Your city (for example Denver)"></label>
 <p class="tip" id="wxnote" style="font-size:12px;color:#8f8a82;margin:4px 0 0">Only the city name is sent, to the free Open-Meteo weather service.</p></div>
+<div id="timerbox" hidden style="margin-top:12px;padding-top:10px;border-top:1px solid #2c2a27"><p class="tip" style="margin:0 0 6px;color:#ffd3a4;font-weight:700;font-size:14px">Timers &amp; reminders</p><div id="timerlist"></div><p class="tip" style="font-size:12px;color:#8f8a82;margin:4px 0 0">They ring while Lumaki is open. Say &ldquo;set a timer for 5 minutes&rdquo; or &ldquo;remind me at 3 to call Mom&rdquo;.</p></div>
 <label style="margin-top:8px">Font<select id="textfont"><option value="system-ui,Arial,sans-serif">Plain</option><option value="'Anton',sans-serif">Tall Block</option><option value="'Bebas Neue',sans-serif">Condensed</option><option value="'Bungee',sans-serif">Chunky</option><option value="'Fredoka',sans-serif">Rounded</option><option value="'Playfair Display',serif">Elegant</option><option value="'Bangers',cursive">Comic</option><option value="'Permanent Marker',cursive">Marker</option><option value="'Pacifico',cursive">Script</option><option value="'Lobster',cursive">Fancy Script</option><option value="'Rye',cursive">Western</option><option value="'Black Ops One',cursive">Stencil</option><option value="'Press Start 2P',monospace">Pixel</option></select></label>
 <div class="sub">Color <span id="lname2" style="font-weight:400;color:#aaa59d"></span></div><div class="strip" id="letterlooks"></div>
 <label>Letter size<input type="range" id="lettersize" min="50" max="160" value="100"></label>
@@ -245,7 +247,7 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <div class="big"><button class="main" id="gotalk">Start talking</button></div>
 <label for="nick">My name or nickname</label><input type="text" id="nick" maxlength="80" autocomplete="off" placeholder="Luma, Lu (what you want to call me)"><label for="who">Who am I?</label><textarea id="who" rows="2" maxlength="400" placeholder="A grumpy old sea captain who secretly loves poetry"></textarea>
 <label>Voice<select id="voice"><option value="">Default voice</option><option value="male">Male</option><option value="female">Female</option><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option><option value="rounded">Rounded</option></select></label>
-<details class="more"><summary>Fine tune</summary><label class="ck first"><input type="checkbox" id="cloudon" checked>Pop the words up in a cloud as we talk</label><label class="ck"><input type="checkbox" id="handsfree" checked>Open mic &mdash; talk freely, no tapping (tap Done to stop)</label>
+<details class="more"><summary>Fine tune</summary><label class="ck first"><input type="checkbox" id="cloudon" checked>Pop the words up in a cloud as we talk</label><label class="ck"><input type="checkbox" id="wakeon">Only answer when I say its name first (&ldquo;Hey Lumaki&rdquo;)</label><label class="ck"><input type="checkbox" id="moodon" checked>Show feelings on the face as it talks</label><label class="ck"><input type="checkbox" id="handsfree" checked>Open mic &mdash; talk freely, no tapping (tap Done to stop)</label>
 <div id="droidset" hidden><label class="first">Deeper or higher<input type="range" id="pitch" min="50" max="160" value="100"></label><label>Slower or faster<input type="range" id="pace" min="60" max="150" value="100"></label><div class="row"><button id="tryvoice">Hear the voice</button></div><label id="bstate">Brain</label><div class="row"><button id="bchange">Change brain</button></div><div class="row"><button id="aopen">Use my own AI agent</button></div><div class="row"><button id="readimg">Let it read an image</button></div><input type="file" accept="image/*" id="readfile" hidden><p class="tip" id="readstate" hidden style="cursor:pointer;color:#f3aa4a"></p></div>
 <p class="tip" id="aitip">Answers are written by Claude, an AI, using your Claude account.</p>
 <div class="row"><button id="resetapp" type="button">&#8635; Reset if it freezes or looks off</button></div>
@@ -263,5 +265,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=7d378075"></script>
+<script src="lumaki.js?v=ed0aa06c"></script>
 </body></html>
