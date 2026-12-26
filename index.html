@@ -89,6 +89,7 @@ body.simple.talkon #homegrid{grid-template-columns:repeat(4,1fr);gap:8px}body.si
 #homemore{position:fixed;z-index:1;top:14px;right:14px;left:auto;width:auto;height:44px;padding:0 16px;border-radius:22px;border:1px solid #3a3440;background:rgba(15,14,13,.8);color:#d6d1c9;font:500 15px system-ui,sans-serif;cursor:pointer;display:none}
 body.simple #homemore{display:block}body.simple.rolling #homemore,body.simple.car #homemore{display:none}
 #trygo{position:fixed;z-index:1;top:14px;left:14px;right:auto;width:auto;height:44px;padding:0 16px;border-radius:22px;border:0;background:#ffc98f;color:#1a1208;font:700 15px system-ui,sans-serif;cursor:pointer;display:none;transition:opacity .4s}
+#msg:not(:empty){background:rgba(10,9,16,.82);padding:8px 12px;border-radius:12px;box-sizing:border-box}
 body.simple #trygo{display:block}body.simple.open #trygo,body.simple.rolling #trygo,body.simple.car #trygo,body.ambient #trygo{display:none!important}
 .idle:not(.open) #trygo:not(:focus-visible){opacity:0;pointer-events:none}
 #homedone{display:none;pointer-events:auto;width:100%;height:56px;border:0;border-top:1px solid #2b2a28;background:rgba(15,14,13,.96);color:#ffc98f;font:700 17px system-ui,sans-serif;cursor:pointer}
@@ -271,5 +272,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=8c62bda2"></script>
+<script src="lumaki.js?v=cdfa5ee0"></script>
 </body></html>
