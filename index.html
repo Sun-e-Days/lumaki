@@ -197,6 +197,12 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 <p class="tip" style="margin:2px 0 8px;color:#ffd3a4;font-weight:700;font-size:14px">Type words &mdash; put them in front of your photo, or show words on their own</p>
 <input type="text" id="texttext" maxlength="40" placeholder="Type a name or words" style="display:block;width:100%;box-sizing:border-box;color:#dedbd5;background:#1b1a19;border:1px solid #3a3835;border-radius:6px;padding:12px 13px;font-size:16px">
 <div class="row" style="gap:8px;margin-top:8px;align-items:stretch"><button id="textfront" class="main" style="flex:1;min-width:0">In front of photo</button><button id="textgo" style="flex:1;min-width:0">Words only</button></div>
+<div id="inforow" style="margin-top:12px;padding-top:10px;border-top:1px solid #2c2a27"><p class="tip" style="margin:0 0 6px;color:#ffd3a4;font-weight:700;font-size:14px">Clock &amp; weather &mdash; shown in glowing dots in front of your photo</p>
+<label class="ck first"><input type="checkbox" id="showclock">Show the time</label>
+<label class="ck"><input type="checkbox" id="showdate">Show the date</label>
+<label class="ck"><input type="checkbox" id="showweather">Show the weather</label>
+<label>Weather for<input type="text" id="wxcity" maxlength="60" autocomplete="off" placeholder="Your city (for example Denver)"></label>
+<p class="tip" id="wxnote" style="font-size:12px;color:#8f8a82;margin:4px 0 0">Only the city name is sent, to the free Open-Meteo weather service.</p></div>
 <label style="margin-top:8px">Font<select id="textfont"><option value="system-ui,Arial,sans-serif">Plain</option><option value="'Anton',sans-serif">Tall Block</option><option value="'Bebas Neue',sans-serif">Condensed</option><option value="'Bungee',sans-serif">Chunky</option><option value="'Fredoka',sans-serif">Rounded</option><option value="'Playfair Display',serif">Elegant</option><option value="'Bangers',cursive">Comic</option><option value="'Permanent Marker',cursive">Marker</option><option value="'Pacifico',cursive">Script</option><option value="'Lobster',cursive">Fancy Script</option><option value="'Rye',cursive">Western</option><option value="'Black Ops One',cursive">Stencil</option><option value="'Press Start 2P',monospace">Pixel</option></select></label>
 <div class="sub">Color <span id="lname2" style="font-weight:400;color:#aaa59d"></span></div><div class="strip" id="letterlooks"></div>
 <label>Letter size<input type="range" id="lettersize" min="50" max="160" value="100"></label>
@@ -232,5 +238,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
  return _fetch(u,o)};
 </script>
 <script src="human.js"></script><script src="words.js"></script>
-<script src="lumaki.js?v=c48c21fb"></script>
+<script src="lumaki.js?v=88623d90"></script>
 </body></html>
