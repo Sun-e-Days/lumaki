@@ -142,6 +142,7 @@ Some parts were made by others and stay under their own licenses. See
 Lumaki uses these parts made by other people. Thank you.
 
 MIT License:
+- three.js, Copyright (c) 2010-2025 three.js authors
 - Human and Human models, Copyright (c) Vladimir Mandic
 - HeadAudio, Copyright (c) Mika Suominen
 - lip-sync-engine, Copyright (c) Santiago Forero
@@ -295,4 +296,7 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
 </script>
 <script src="human.js"></script><script src="words.js"></script>
 <script src="lumaki.js?v=29be970b"></script>
+<link rel="stylesheet" href="head.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="head.js"></script>
 </body></html>

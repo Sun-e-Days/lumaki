@@ -1,0 +1,105 @@
+/* Talking-head flow. Sits on top of Lumaki without changing the existing controls. */
+#lh-launch{
+  position:fixed;z-index:8;top:14px;left:14px;width:auto;height:44px;
+  padding:0 16px 0 12px;border-radius:22px;border:1px solid #3a3440;
+  background:rgba(15,14,13,.88);color:#f1ece4;font:700 15px system-ui,sans-serif;
+  cursor:pointer;display:none;align-items:center;gap:8px;
+}
+#lh-launch svg{width:22px;height:22px;fill:none;stroke:#ffc98f;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.lh-ready #lh-launch{display:flex}
+body.lh-open #lh-launch,body.lh-open #ui,body.lh-open #top,body.lh-open #home,body.lh-open #homemore,
+body.lh-open #talkbar,body.lh-open #h3d,body.lh-open #trygo,body.lh-open #pausego,body.lh-open #earthbar{display:none!important}
+
+#lh{
+  position:fixed;inset:0;z-index:20;display:none;flex-direction:column;
+  background:radial-gradient(1200px 700px at 50% 18%,#24180f 0%,#0a0910 58%,#07060b 100%);
+  color:#f3efe8;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+body.lh-open #lh{display:flex}
+#lh *{box-sizing:border-box}
+#lh button,#lh input{font:inherit}
+
+.lh-top{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 16px 8px;flex:none;
+}
+.lh-brand{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lh-brand b{font-size:22px;letter-spacing:-.03em;color:#fff3df}
+.lh-brand span{font-size:13px;color:#b7b1a8}
+.lh-top .lh-ghost{width:auto;min-height:42px;padding:0 14px;border-radius:21px}
+
+.lh-steps{display:flex;gap:8px;justify-content:center;padding:4px 16px 10px;flex:none}
+.lh-steps i{
+  width:8px;height:8px;border-radius:50%;background:#3a342c;display:block;
+}
+.lh-steps i.on{background:#ffc98f;box-shadow:0 0 0 4px #ffc98f22}
+
+.lh-stage{position:relative;flex:1;min-height:0}
+#lh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#lh-canvas[hidden]{display:none}
+
+.lh-panel{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(440px,calc(100vw - 28px));
+  background:rgba(16,14,13,.92);border:1px solid #3a342c;border-radius:22px;
+  padding:22px 20px 18px;box-shadow:0 24px 80px #000a;
+}
+.lh-panel h2{margin:0 0 8px;font-size:26px;letter-spacing:-.03em;color:#fff6ea}
+.lh-panel p{margin:0 0 16px;color:#c8c2b8}
+.lh-actions{display:grid;gap:10px}
+.lh-actions button,.lh-primary,.lh-ghost{
+  min-height:52px;border-radius:16px;border:1px solid #3a3835;background:#1b1a19;color:#f1ece4;cursor:pointer;
+}
+.lh-primary{background:#e8a566;border-color:#e8a566;color:#140c05;font-weight:700}
+.lh-primary:hover{background:#f2b57b}
+.lh-ghost:hover,.lh-actions button:hover{background:#292725}
+.lh-note{margin:12px 0 0;font-size:13px;color:#9b958c}
+.lh-error{margin:12px 0 0;color:#ffc98f;min-height:1.3em}
+
+#lh-video{
+  display:block;width:100%;max-height:42vh;object-fit:cover;border-radius:16px;background:#000;
+  transform:scaleX(-1);
+}
+.lh-preview{display:block;width:100%;max-height:42vh;object-fit:contain;border-radius:16px;background:#000}
+
+.lh-load{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.lh-spin{
+  width:42px;height:42px;border-radius:50%;border:3px solid #5a4a3a;border-top-color:#ffc98f;
+  animation:lhspin .8s linear infinite;
+}
+@keyframes lhspin{to{transform:rotate(360deg)}}
+.lh-bar{width:100%;height:8px;border-radius:4px;background:#2b2a28;overflow:hidden}
+.lh-bar i{display:block;height:100%;width:8%;background:#e8a566;transition:width .25s ease}
+
+.lh-dock{
+  position:absolute;left:0;right:0;bottom:0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,rgba(8,7,10,.88) 28%);
+  display:none;flex-direction:column;gap:10px;
+}
+body.lh-meet #lh .lh-dock{display:flex}
+.lh-say{
+  max-height:18vh;overflow:auto;padding:0 6px;text-shadow:0 1px 8px #000;
+  color:#f3efe8;font-size:16px;
+}
+.lh-say.you{color:#b7b1a8}
+.lh-chat{display:flex;gap:8px;align-items:center}
+.lh-chat input{
+  flex:1;min-width:0;min-height:48px;border-radius:24px;border:1px solid #3a3835;
+  background:rgba(20,18,16,.92);color:#f3efe8;padding:0 16px;font-size:16px;
+}
+.lh-chat button{width:auto;min-width:48px;min-height:48px;border-radius:24px;padding:0 16px}
+.lh-views{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.lh-views button{width:auto;min-height:40px;padding:0 14px;border-radius:20px;font-size:14px}
+.lh-hint{text-align:center;color:#9b958c;font-size:13px;margin:0}
+
+#lh-file,#lh-shot{display:none}
+
+@media (max-width:640px){
+  .lh-brand b{font-size:20px}
+  .lh-panel{padding:18px 16px 16px;border-radius:18px}
+  .lh-panel h2{font-size:22px}
+  #lh-launch{top:auto;bottom:92px;left:14px}
+}
+@media (prefers-reduced-motion:reduce){
+  .lh-spin{animation:none}
+}
