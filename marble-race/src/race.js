@@ -30,7 +30,7 @@ export function createRace({ RAPIER, world, names, THREE }) {
     const body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(x, y, z)
-        .setLinearDamping(count > 800 ? 0.16 : 0.11)
+        .setLinearDamping(count > 800 ? 0.1 : 0.02)
         .setAngularDamping(0.22)
         .setCcdEnabled(count < 250)
     );
@@ -48,7 +48,8 @@ export function createRace({ RAPIER, world, names, THREE }) {
       finished: false,
       finishTime: 0,
       stuckFor: 0,
-      lastZ: z
+      lastZ: z,
+      progress: 0
     });
   });
 
@@ -80,7 +81,7 @@ export function createRace({ RAPIER, world, names, THREE }) {
     release() {
       marbles.forEach((marble) => {
         const v = marble.body.linvel();
-        marble.body.setLinvel({ x: v.x * 0.3, y: v.y, z: Math.max(v.z, count > 800 ? 3.6 : 2.4) }, true);
+        marble.body.setLinvel({ x: v.x * 0.3, y: v.y, z: Math.max(v.z, count > 800 ? 4.2 : 3.2) }, true);
       });
     },
     setMaterial(kind) {
@@ -100,25 +101,42 @@ export function createRace({ RAPIER, world, names, THREE }) {
       });
       mesh.instanceMatrix.needsUpdate = true;
     },
-    stepHelpers(raceTime, racing, finishZ) {
+    stepHelpers(raceTime, racing, finishZ, track = null) {
       if (!racing) return;
       for (const marble of marbles) {
         if (marble.finished) continue;
         const t = marble.body.translation();
         const v = marble.body.linvel();
         const speed = Math.hypot(v.x, v.y, v.z);
-        if (t.y < -2) {
-          marble.body.setTranslation({ x: 0, y: 8, z: Math.max(20, marble.lastZ) }, true);
-          marble.body.setLinvel({ x: 0, y: 0, z: 4 }, true);
+        marble.progress = track?.progressAt ? track.progressAt(t.x, t.y, t.z, marble.progress || 0) : t.z;
+        const surface = track?.pointAt ? track.pointAt(marble.progress) : track?.surfaceAt?.(t.z);
+        const fallen = surface ? t.y < surface.y - 2.6 : t.y < -2;
+        if (fallen || t.y < -2) {
+          const back = track?.pointAt
+            ? track.pointAt(Math.max(8, marble.progress))
+            : { x: 0, y: 8, z: Math.max(12, marble.lastZ) };
+          marble.body.setTranslation({ x: back.x, y: back.y + 1.15, z: back.z }, true);
+          marble.body.setLinvel({ x: 0, y: 0, z: 3.2 }, true);
         }
         if (speed < 0.18) marble.stuckFor += 1 / 60;
         else marble.stuckFor = 0;
-        if (marble.stuckFor > 1.3) {
-          marble.body.applyImpulse({ x: (Math.random() - 0.5) * 0.4, y: 0.25, z: 0.85 }, true);
+        if (marble.stuckFor > 0.7) {
+          const ahead = track?.pointAt ? track.pointAt(marble.progress + 2.6) : null;
+          if (ahead) {
+            marble.body.setTranslation({ x: ahead.x, y: ahead.y + 0.55, z: ahead.z }, true);
+            const next = track.pointAt(marble.progress + 5);
+            const dx = next.x - ahead.x;
+            const dz = next.z - ahead.z;
+            const len = Math.hypot(dx, dz) || 1;
+            marble.body.setLinvel({ x: (dx / len) * 4.6, y: 0.2, z: (dz / len) * 4.6 }, true);
+          } else {
+            marble.body.applyImpulse({ x: (Math.random() - 0.5) * 0.4, y: 0.25, z: 0.85 }, true);
+          }
           marble.stuckFor = 0;
         }
         marble.lastZ = t.z;
-        if (t.z >= finishZ && t.y < 6) {
+        const finishProgress = track?.finishProgress ?? finishZ;
+        if (marble.progress >= finishProgress && t.y < surface.y + 2.4) {
           marble.finished = true;
           marble.finishTime = raceTime;
           finished.push(marble);
@@ -128,13 +146,13 @@ export function createRace({ RAPIER, world, names, THREE }) {
     leaders(limit = 8) {
       const live = marbles
         .filter((m) => !m.finished)
-        .sort((a, b) => b.body.translation().z - a.body.translation().z);
+        .sort((a, b) => (b.progress || b.body.translation().z) - (a.progress || a.body.translation().z));
       return [...finished, ...live].slice(0, limit);
     },
     packFocus() {
       const pool = marbles.filter((m) => !m.finished);
       const source = pool.length ? pool : marbles;
-      const ranked = [...source].sort((a, b) => b.body.translation().z - a.body.translation().z);
+      const ranked = [...source].sort((a, b) => (b.progress || b.body.translation().z) - (a.progress || a.body.translation().z));
       const top = ranked.slice(0, Math.max(1, Math.min(18, ranked.length)));
       const sum = top.reduce(
         (acc, marble) => {
