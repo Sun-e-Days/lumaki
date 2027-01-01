@@ -763,18 +763,22 @@ function looksLikeHair(photo, skin, hair) {
 
 function sampleCloth(pixels, pts, map, skin) {
   const samples = [];
-  const y0 = pts[152].y + map.faceH * 0.22;
-  for (let row = 0; row < 10; row++) {
-    for (let col = -6; col <= 6; col++) {
-      const x = map.cx + col * map.faceW * 0.09;
-      const y = y0 + row * map.faceH * 0.045;
-      if (x < 1 || y < 1 || x >= pixels.w - 1 || y >= pixels.h - 1) continue;
-      const c = samplePixel(pixels, x, y);
-      if (colorDist(c, skin) < 28) continue;
-      samples.push(c);
+  const y0 = pts[152].y + map.faceH * 0.42;
+  for (let row = 0; row < 12; row++) {
+    for (const side of [-1, 1]) {
+      for (let col = 2; col <= 7; col++) {
+        const x = map.cx + side * col * map.faceW * 0.08;
+        const y = y0 + row * map.faceH * 0.04;
+        if (x < 1 || y < 1 || x >= pixels.w - 1 || y >= pixels.h - 1) continue;
+        const c = samplePixel(pixels, x, y);
+        const light = (c[0] + c[1] + c[2]) / 3;
+        const sat = Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]);
+        if (colorDist(c, skin) < 32 || light > 150 || sat > 70) continue;
+        samples.push(c);
+      }
     }
   }
-  return medianColor(samples, [26, 30, 40]);
+  return medianColor(samples, [22, 28, 42]);
 }
 
 function bakeHeadTexture(pixels, pts, map, skin, hair, hairlineY) {
@@ -1062,6 +1066,33 @@ async function loadGnmHead() {
   return gnmHead;
 }
 
+function tuckShoulders(geo) {
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y > -0.08) continue;
+    const x = pos.getX(i);
+    const z = pos.getZ(i) + 0.02;
+    const r = Math.hypot(x, z);
+    const neckR = 0.15;
+    if (r <= 0.175) continue;
+    const t = smoothstep(-0.08, -0.20, y);
+    const s = neckR / r;
+    pos.setX(i, x * (1 - t) + x * s * t);
+    pos.setZ(i, (z * (1 - t) + z * s * t) - 0.02);
+  }
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) >= -0.20) continue;
+    const x = pos.getX(i);
+    const z = pos.getZ(i) + 0.02;
+    const r = Math.hypot(x, z) || 1;
+    const s = Math.min(1, 0.12 / r);
+    pos.setXYZ(i, x * s, -0.20, z * s - 0.02);
+  }
+  pos.needsUpdate = true;
+  smoothNormalsByPosition(geo);
+}
+
 function meshFromGnm(part) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(part.pos.slice(), 3));
@@ -1109,9 +1140,12 @@ function fitPhotoToGnm(pts, anchors) {
   const photoRight = eyeA[0] < eyeB[0] ? eyeB : eyeA;
   const photoEyeY = (photoLeft[1] + photoRight[1]) / 2;
   const cx = (photoLeft[0] + photoRight[0]) / 2;
-  const cheekSpan = Math.abs(pts[454].x - pts[234].x);
-  const photoHalf = Math.max(36, cheekSpan * 0.52);
+  const eyeHalf = Math.max(12, Math.hypot(photoRight[0] - photoLeft[0], photoRight[1] - photoLeft[1]) / 2);
+  const gnmEyeHalf = Math.max(0.04, Math.abs(anchors[0] - anchors[3]) / 2);
+  const cheekHalf = Math.max(eyeHalf * 1.15, Math.abs(pts[454].x - pts[234].x) / 2);
+  const faceHalf = gnmEyeHalf * (cheekHalf / eyeHalf);
   const mouthY = (pts[13].y + pts[14].y) / 2;
+  // Scale from the eyes so the photo face lands on the skull instead of stretching past the cheeks.
   // Head y falls as the photo y rises. Bands keep forehead, eyes, nose, mouth, and chin on their landmarks.
   const bands = [
     { g: anchors[16], p: pts[10].y },
@@ -1120,13 +1154,15 @@ function fitPhotoToGnm(pts, anchors) {
     { g: anchors[10], p: mouthY },
     { g: anchors[13], p: pts[152].y },
   ].sort((a, b) => b.g - a.g);
-  return { cx, photoHalf, gnmHalf: 0.292, bands, photoEyeY };
+  return { cx, photoHalf: eyeHalf, gnmHalf: gnmEyeHalf, faceHalf, bands, photoEyeY };
 }
 
 function mapBand(value, bands, from, to) {
   const hi = bands[0];
   const lo = bands[bands.length - 1];
-  if (value >= hi[from]) {
+  const fromRises = lo[from] >= hi[from];
+  const beforeHi = fromRises ? value <= hi[from] : value >= hi[from];
+  if (beforeHi) {
     const next = bands[1];
     const span = hi[from] - next[from] || 1e-6;
     const t = (value - next[from]) / span;
@@ -1164,61 +1200,377 @@ const INNER_MOUTH = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310,
 const OUTER_MOUTH = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
 
 function closeMouthPixels(pixels, pts, lip, skin) {
-  const open = Math.abs(pts[14].y - pts[13].y);
+  const open = pts[14].y - pts[13].y;
   const data = new Uint8ClampedArray(pixels.data);
   const out = { w: pixels.w, h: pixels.h, data };
-  if (open < 5) return out;
+  if (open < 4) return out;
   const inner = INNER_MOUTH.map((i) => [pts[i].x, pts[i].y]);
-  const outer = OUTER_MOUTH.map((i) => [pts[i].x, pts[i].y]);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const [x, y] of outer) {
+  for (const [x, y] of inner) {
     minX = Math.min(minX, x); maxX = Math.max(maxX, x);
     minY = Math.min(minY, y); maxY = Math.max(maxY, y);
   }
-  minX = Math.max(0, Math.floor(minX - 4));
-  maxX = Math.min(pixels.w - 1, Math.ceil(maxX + 4));
-  minY = Math.max(0, Math.floor(minY - 4));
-  maxY = Math.min(pixels.h - 1, Math.ceil(maxY + 4));
-  const upper = [
-    lip[0] * 0.72 + skin[0] * 0.28,
-    lip[1] * 0.72 + skin[1] * 0.28,
-    lip[2] * 0.72 + skin[2] * 0.28,
-  ];
-  const lower = [
-    lip[0] * 0.62 + skin[0] * 0.38,
-    lip[1] * 0.58 + skin[1] * 0.42,
-    lip[2] * 0.58 + skin[2] * 0.42,
-  ];
-  const seamY = pts[13].y + open * 0.34;
-  const lipTop = pts[0].y;
-  const lipBot = pts[17].y;
-  for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) {
-      const inInner = pointInPoly(x, y, inner);
-      const inOuter = pointInPoly(x, y, outer);
-      if (!inInner && !inOuter) continue;
-      const i = (y * pixels.w + x) * 4;
-      const lum = (data[i] + data[i + 1] + data[i + 2]) / 3;
-      const teeth = lum > 150 && data[i] > 140 && data[i + 1] > 120;
-      if (!inInner && !teeth) continue;
-      const along = Math.max(0, Math.min(1, (y - lipTop) / Math.max(1, lipBot - lipTop)));
-      let rgb = along < 0.48 ? upper : lower;
-      const seam = Math.max(0, 1 - Math.abs(y - seamY) / Math.max(2.2, open * 0.08));
-      rgb = [
-        rgb[0] * (1 - seam * 0.45),
-        rgb[1] * (1 - seam * 0.5),
-        rgb[2] * (1 - seam * 0.5),
+  minX = Math.max(2, Math.floor(minX));
+  maxX = Math.min(pixels.w - 3, Math.ceil(maxX));
+  minY = Math.max(2, Math.floor(minY - 2));
+  maxY = Math.min(pixels.h - 3, Math.ceil(maxY + 2));
+  const read = (x, y) => {
+    const i = (Math.round(y) * pixels.w + Math.round(x)) * 4;
+    return [data[i], data[i + 1], data[i + 2]];
+  };
+  const lipLike = (rgb) => {
+    const lum = (rgb[0] + rgb[1] + rgb[2]) / 3;
+    return lum > 48 && lum < 175 && rgb[0] > rgb[2] && colorDist(rgb, skin) > 8;
+  };
+  for (let x = minX; x <= maxX; x++) {
+    let innerTop = Infinity, innerBot = -Infinity;
+    for (let y = minY; y <= maxY; y++) {
+      if (!pointInPoly(x + 0.5, y + 0.5, inner)) continue;
+      innerTop = Math.min(innerTop, y);
+      innerBot = Math.max(innerBot, y);
+    }
+    if (innerBot - innerTop < 2) continue;
+    let upper = read(x, Math.max(1, innerTop - 3));
+    let lower = read(x, Math.min(pixels.h - 2, innerBot + 3));
+    if (!lipLike(upper)) upper = lip;
+    if (!lipLike(lower)) lower = [lip[0] * 0.92, lip[1] * 0.86, lip[2] * 0.84];
+    const seam = (innerTop + innerBot) / 2;
+    for (let y = innerTop; y <= innerBot; y++) {
+      const t = (y - innerTop) / Math.max(1, innerBot - innerTop);
+      let rgb = [
+        upper[0] * (1 - t) + lower[0] * t,
+        upper[1] * (1 - t) + lower[1] * t,
+        upper[2] * (1 - t) + lower[2] * t,
       ];
-      const edge = inInner ? 1 : 0.82;
-      data[i] = data[i] * (1 - edge) + rgb[0] * edge;
-      data[i + 1] = data[i + 1] * (1 - edge) + rgb[1] * edge;
-      data[i + 2] = data[i + 2] * (1 - edge) + rgb[2] * edge;
+      const seamW = Math.max(0, 1 - Math.abs(y - seam) / Math.max(1.6, open * 0.08));
+      rgb = [rgb[0] * (1 - seamW * 0.38), rgb[1] * (1 - seamW * 0.42), rgb[2] * (1 - seamW * 0.40)];
+      const edge = Math.min(1, Math.min(y - innerTop + 1, innerBot - y + 1) / 2);
+      const i = (y * pixels.w + x) * 4;
+      const w = 0.55 + edge * 0.45;
+      data[i] = data[i] * (1 - w) + rgb[0] * w;
+      data[i + 1] = data[i + 1] * (1 - w) + rgb[1] * w;
+      data[i + 2] = data[i + 2] * (1 - w) + rgb[2] * w;
     }
   }
   return out;
 }
 
-function bakeGnmTexture(pixels, pts, skin, hair, fit, geo, lip, mouthAnchor) {
+function pixelsToCanvas(pixels) {
+  const canvas = document.createElement('canvas');
+  canvas.width = pixels.w;
+  canvas.height = pixels.h;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(pixels.w, pixels.h);
+  img.data.set(pixels.data);
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+function canvasToPixels(canvas) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  return { w: canvas.width, h: canvas.height, data: ctx.getImageData(0, 0, canvas.width, canvas.height).data };
+}
+
+function drawWarpedTriangle(ctx, image, s0, s1, s2, d0, d1, d2) {
+  const denom = (s1.x - s0.x) * (s2.y - s0.y) - (s2.x - s0.x) * (s1.y - s0.y);
+  if (Math.abs(denom) < 1e-4) return;
+  const m11 = ((d1.x - d0.x) * (s2.y - s0.y) - (d2.x - d0.x) * (s1.y - s0.y)) / denom;
+  const m12 = ((d1.y - d0.y) * (s2.y - s0.y) - (d2.y - d0.y) * (s1.y - s0.y)) / denom;
+  const m21 = ((d2.x - d0.x) * (s1.x - s0.x) - (d1.x - d0.x) * (s2.x - s0.x)) / denom;
+  const m22 = ((d2.y - d0.y) * (s1.x - s0.x) - (d1.y - d0.y) * (s2.x - s0.x)) / denom;
+  const dx = d0.x - m11 * s0.x - m21 * s0.y;
+  const dy = d0.y - m12 * s0.x - m22 * s0.y;
+  const cx = (d0.x + d1.x + d2.x) / 3;
+  const cy = (d0.y + d1.y + d2.y) / 3;
+  const grow = (p) => {
+    const vx = p.x - cx;
+    const vy = p.y - cy;
+    const len = Math.hypot(vx, vy) || 1;
+    return { x: p.x + (vx / len) * 0.7, y: p.y + (vy / len) * 0.7 };
+  };
+  const a = grow(d0), b = grow(d1), c = grow(d2);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.closePath();
+  ctx.clip();
+  ctx.setTransform(m11, m12, m21, m22, dx, dy);
+  ctx.drawImage(image, 0, 0);
+  ctx.restore();
+}
+
+function mouthSeamY(pts, x) {
+  const left = pts[61];
+  const right = pts[291];
+  const span = (right.x - left.x) || 1;
+  const t = Math.max(0, Math.min(1, (x - left.x) / span));
+  const corner = (left.y + right.y) / 2;
+  const mid = (pts[13].y + pts[14].y) / 2;
+  return corner + (mid - corner) * Math.sin(Math.PI * t);
+}
+
+function closeMouthWarp(photo, pts, lip, skin) {
+  const closed = pts.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+  const sealed = closeMouthPixels(canvasToPixels(photo), pts, lip, skin);
+  return { canvas: pixelsToCanvas(sealed), pts: closed };
+}
+
+function mapPhotoXToHead(px, pts, anchors) {
+  const eyeA = (pts[33].x + pts[133].x) / 2;
+  const eyeB = (pts[362].x + pts[263].x) / 2;
+  const photoLeft = Math.min(eyeA, eyeB);
+  const photoRight = Math.max(eyeA, eyeB);
+  const meshLeft = Math.min(anchors[0], anchors[3]);
+  const meshRight = Math.max(anchors[0], anchors[3]);
+  const knots = [
+    { p: pts[234].x, g: -0.228 },
+    { p: photoLeft, g: meshLeft },
+    { p: (photoLeft + photoRight) / 2, g: 0 },
+    { p: photoRight, g: meshRight },
+    { p: pts[454].x, g: 0.228 },
+  ].sort((a, b) => a.p - b.p);
+  if (px <= knots[0].p) {
+    const span = knots[1].p - knots[0].p || 1;
+    return knots[0].g + (px - knots[0].p) * ((knots[1].g - knots[0].g) / span);
+  }
+  for (let i = 0; i < knots.length - 1; i++) {
+    if (px >= knots[i].p && px <= knots[i + 1].p) {
+      const span = knots[i + 1].p - knots[i].p || 1;
+      const t = (px - knots[i].p) / span;
+      return knots[i].g + (knots[i + 1].g - knots[i].g) * t;
+    }
+  }
+  const last = knots[knots.length - 1];
+  const prev = knots[knots.length - 2];
+  const span = last.p - prev.p || 1;
+  return last.g + (px - last.p) * ((last.g - prev.g) / span);
+}
+
+function fitLandmarksToMesh(pts, geo, anchors, fit) {
+  const pos = geo.attributes.position;
+  const nrm = geo.attributes.normal;
+  const targets = new Array(pts.length);
+  for (let i = 0; i < pts.length; i++) {
+    const gx = mapPhotoXToHead(pts[i].x, pts, anchors);
+    const gy = photoYToHeadY(pts[i].y, fit);
+    let best = -1;
+    let bestD = 0.045 * 0.045;
+    for (let v = 0; v < pos.count; v += 2) {
+      if (pos.getZ(v) < 0.02 || nrm.getZ(v) < 0.05) continue;
+      const dx = pos.getX(v) - gx;
+      const dy = pos.getY(v) - gy;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = v;
+      }
+    }
+    targets[i] = best >= 0
+      ? { x: pos.getX(best), y: pos.getY(best) }
+      : { x: gx, y: gy };
+  }
+  return targets;
+}
+
+const FRONT_VIEW = { x0: -0.34, x1: 0.34, y0: -0.32, y1: 0.52 };
+
+function headToFrontPx(x, y, size) {
+  return {
+    x: ((x - FRONT_VIEW.x0) / (FRONT_VIEW.x1 - FRONT_VIEW.x0)) * (size - 1),
+    y: (1 - (y - FRONT_VIEW.y0) / (FRONT_VIEW.y1 - FRONT_VIEW.y0)) * (size - 1),
+  };
+}
+
+function warpFaceFront(photo, srcPts, targets) {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.clearRect(0, 0, size, size);
+  const dest = targets.map((p) => headToFrontPx(p.x, p.y, size));
+  const oval = FACE_OVAL.map((i) => [srcPts[i].x, srcPts[i].y]);
+  for (let t = 0; t < FACE_TRIS.length; t += 3) {
+    const ia = FACE_TRIS[t], ib = FACE_TRIS[t + 1], ic = FACE_TRIS[t + 2];
+    const cx = (srcPts[ia].x + srcPts[ib].x + srcPts[ic].x) / 3;
+    const cy = (srcPts[ia].y + srcPts[ib].y + srcPts[ic].y) / 3;
+    if (!pointInPoly(cx, cy, oval) && distToPoly(cx, cy, oval) > 10) continue;
+    drawWarpedTriangle(ctx, photo, srcPts[ia], srcPts[ib], srcPts[ic], dest[ia], dest[ib], dest[ic]);
+  }
+  const mouthIds = new Set([...INNER_MOUTH, ...OUTER_MOUTH]);
+  for (let t = 0; t < FACE_TRIS.length; t += 3) {
+    const ia = FACE_TRIS[t], ib = FACE_TRIS[t + 1], ic = FACE_TRIS[t + 2];
+    if (!mouthIds.has(ia) && !mouthIds.has(ib) && !mouthIds.has(ic)) continue;
+    drawWarpedTriangle(ctx, photo, srcPts[ia], srcPts[ib], srcPts[ic], dest[ia], dest[ib], dest[ic]);
+  }
+  return canvasToPixels(canvas);
+}
+
+function sealFrontMouth(front, targets, lip) {
+  const outer = OUTER_MOUTH.map((i) => {
+    const p = headToFrontPx(targets[i].x, targets[i].y, front.w);
+    return [p.x, p.y];
+  });
+  let minX = front.w, maxX = 0, minY = front.h, maxY = 0;
+  for (const [x, y] of outer) {
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  minX = Math.max(1, Math.floor(minX));
+  maxX = Math.min(front.w - 2, Math.ceil(maxX));
+  minY = Math.max(1, Math.floor(minY));
+  maxY = Math.min(front.h - 2, Math.ceil(maxY));
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      if (!pointInPoly(x + 0.5, y + 0.5, outer)) continue;
+      const i = (y * front.w + x) * 4;
+      const lum = (front.data[i] + front.data[i + 1] + front.data[i + 2]) / 3;
+      const hole = front.data[i + 3] < 40 || lum < 42 || lum > 132;
+      if (!hole) continue;
+      let rgb = lip;
+      for (let step = 1; step < 18; step++) {
+        const up = ((y - step) * front.w + x) * 4;
+        const dn = ((y + step) * front.w + x) * 4;
+        if (y - step >= 0 && front.data[up + 3] > 40) {
+          const lumUp = (front.data[up] + front.data[up + 1] + front.data[up + 2]) / 3;
+          if (lumUp > 50 && lumUp < 150) { rgb = [front.data[up], front.data[up + 1], front.data[up + 2]]; break; }
+        }
+        if (y + step < front.h && front.data[dn + 3] > 40) {
+          const lumDn = (front.data[dn] + front.data[dn + 1] + front.data[dn + 2]) / 3;
+          if (lumDn > 50 && lumDn < 150) { rgb = [front.data[dn], front.data[dn + 1], front.data[dn + 2]]; break; }
+        }
+      }
+      front.data[i] = rgb[0];
+      front.data[i + 1] = rgb[1];
+      front.data[i + 2] = rgb[2];
+      front.data[i + 3] = 255;
+    }
+  }
+}
+
+function mapHeadXToPhoto(gx, pts, anchors) {
+  let lo = pts[234].x - 80;
+  let hi = pts[454].x + 80;
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) / 2;
+    if (mapPhotoXToHead(mid, pts, anchors) < gx) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+function fillFrontHoles(front, passes) {
+  const { w, h, data } = front;
+  for (let pass = 0; pass < passes; pass++) {
+    const src = data.slice();
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = (y * w + x) * 4;
+        if (src[p + 3] > 20) continue;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            if (!ox && !oy) continue;
+            const q = ((y + oy) * w + (x + ox)) * 4;
+            if (src[q + 3] < 20) continue;
+            r += src[q]; g += src[q + 1]; b += src[q + 2]; n++;
+          }
+        }
+        if (n < 2) continue;
+        data[p] = r / n;
+        data[p + 1] = g / n;
+        data[p + 2] = b / n;
+        data[p + 3] = 255;
+      }
+    }
+  }
+}
+
+function paintForehead(front, photo, pts, targets, hairlineY, skin, hair) {
+  const top = targets[10];
+  const left = targets[234];
+  const right = targets[454];
+  const faceW = Math.abs(pts[454].x - pts[234].x);
+  const photoTop = pts[10].y;
+  const rise = Math.max(0.02, hairlineY - top.y);
+  for (let y = 0; y < front.h; y++) {
+    for (let x = 0; x < front.w; x++) {
+      const i = (y * front.w + x) * 4;
+      const hx = FRONT_VIEW.x0 + (x / (front.w - 1)) * (FRONT_VIEW.x1 - FRONT_VIEW.x0);
+      const hy = FRONT_VIEW.y0 + (1 - y / (front.h - 1)) * (FRONT_VIEW.y1 - FRONT_VIEW.y0);
+      if (hy < top.y - 0.004 || hy > hairlineY) continue;
+      const half = Math.abs(right.x - left.x) * 0.40 * (1 - (hy - top.y) / rise * 0.18);
+      if (Math.abs(hx - top.x) > half) continue;
+      const t = Math.max(0, Math.min(1, (hy - top.y) / rise));
+      const px = pts[10].x + ((hx - top.x) / Math.max(0.04, half)) * faceW * 0.36;
+      const py = photoTop - t * faceW * 0.12;
+      if (px < 1 || py < 1 || px >= photo.w - 1 || py >= photo.h - 1) continue;
+      const c = samplePixel(photo, px, py);
+      if (photoLooksLikeBackdrop(c, skin, hair) || looksLikeHair(c, skin, hair)) continue;
+      if (colorDist(c, skin) > 70) continue;
+      const edge = Math.min(1, (half - Math.abs(hx - top.x)) / 0.03) * Math.min(1, (hairlineY - hy) / 0.02);
+      const w = front.data[i + 3] > 180 ? 0.35 * edge : edge;
+      front.data[i] = front.data[i] * (1 - w) + c[0] * w;
+      front.data[i + 1] = front.data[i + 1] * (1 - w) + c[1] * w;
+      front.data[i + 2] = front.data[i + 2] * (1 - w) + c[2] * w;
+      front.data[i + 3] = 255;
+    }
+  }
+}
+
+function trimFaceSides(front, targets) {
+  const left = Math.min(targets[234].x, targets[454].x) - 0.012;
+  const right = Math.max(targets[234].x, targets[454].x) + 0.012;
+  for (let y = 0; y < front.h; y++) {
+    for (let x = 0; x < front.w; x++) {
+      const hx = FRONT_VIEW.x0 + (x / (front.w - 1)) * (FRONT_VIEW.x1 - FRONT_VIEW.x0);
+      const fade = hx < left ? Math.max(0, 1 - (left - hx) / 0.035) : Math.max(0, 1 - (hx - right) / 0.035);
+      const i = (y * front.w + x) * 4;
+      front.data[i + 3] = Math.round(front.data[i + 3] * fade);
+    }
+  }
+}
+
+function featherFront(front, skin) {
+  const { w, h, data } = front;
+  const alpha = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) alpha[i] = data[i * 4 + 3];
+  const radius = 16;
+  for (let y = radius; y < h - radius; y++) {
+    for (let x = radius; x < w - radius; x++) {
+      const p = y * w + x;
+      if (alpha[p] < 8) continue;
+      let edge = 0;
+      for (let oy = -radius; oy <= radius; oy += 2) {
+        for (let ox = -radius; ox <= radius; ox += 2) {
+          if (alpha[(y + oy) * w + (x + ox)] < 8) edge++;
+        }
+      }
+      if (!edge) continue;
+      const fade = Math.min(1, edge / 10);
+      const i = p * 4;
+      data[i] = data[i] * (1 - fade * 0.72) + skin[0] * fade * 0.72;
+      data[i + 1] = data[i + 1] * (1 - fade * 0.72) + skin[1] * fade * 0.72;
+      data[i + 2] = data[i + 2] * (1 - fade * 0.72) + skin[2] * fade * 0.72;
+    }
+  }
+}
+
+function sampleFront(front, x, y) {
+  const px = ((x - FRONT_VIEW.x0) / (FRONT_VIEW.x1 - FRONT_VIEW.x0)) * (front.w - 1);
+  const py = (1 - (y - FRONT_VIEW.y0) / (FRONT_VIEW.y1 - FRONT_VIEW.y0)) * (front.h - 1);
+  if (px < 0 || py < 0 || px >= front.w - 1 || py >= front.h - 1) return null;
+  const x0 = Math.floor(px), y0 = Math.floor(py);
+  const i = (y0 * front.w + x0) * 4;
+  const alpha = front.data[i + 3] / 255;
+  if (alpha < 0.04) return null;
+  const rgb = samplePixel(front, px, py);
+  return { rgb, alpha };
+}
+
+function bakeGnmTexture(pixels, pts, skin, hair, fit, geo, lip, mouthAnchor, front) {
   const size = Math.min(window.innerWidth, window.innerHeight) < 700 ? 768 : 1024;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -1269,41 +1621,45 @@ function bakeGnmTexture(pixels, pts, skin, hair, fit, geo, lip, mouthAnchor) {
         const nz = nrm.getZ(ia) * wA + nrm.getZ(ib) * wB + nrm.getZ(ic) * wC;
         const ny = nrm.getY(ia) * wA + nrm.getY(ib) * wB + nrm.getY(ic) * wC;
         const hairline = fit.hairlineY ?? 0.34;
+        const sideHair = hairline - smoothstep(0.10, 0.26, Math.abs(px)) * 0.06 - smoothstep(0.02, -0.16, pz) * 0.16;
         const hairW = Math.max(
-          smoothstep(hairline - 0.02, hairline + 0.06, py),
-          smoothstep(-0.01, -0.14, pz) * smoothstep(-0.04, 0.12, py),
-          smoothstep(0.18, 0.27, Math.abs(px)) * smoothstep(0.12, -0.02, pz) * smoothstep(hairline - 0.12, hairline + 0.02, py),
+          smoothstep(sideHair - 0.015, sideHair + 0.04, py),
+          smoothstep(-0.02, -0.16, pz) * smoothstep(-0.02, 0.10, py),
         );
-        const strand = 0.78 + hash2(px * 46, py * 38) * 0.34;
+        const strand = 0.62 + hash2(px * 46, py * 38) * 0.28;
         const hairRgb = [hair[0] * strand, hair[1] * strand, hair[2] * strand];
         let rgb = [
           skin[0] * (1 - hairW) + hairRgb[0] * hairW,
           skin[1] * (1 - hairW) + hairRgb[1] * hairW,
           skin[2] * (1 - hairW) + hairRgb[2] * hairW,
         ];
-        const front = smoothstep(0.02, 0.42, nz) * smoothstep(-0.04, 0.16, pz);
-        const neck = py < -0.20;
+        const facing = smoothstep(0.18, 0.55, nz) * smoothstep(0.04, 0.16, pz);
+        const neck = py < -0.22;
         if (neck) {
-          const shade = 0.94 - smoothstep(-0.20, -0.48, py) * 0.08;
+          const shade = 0.96 - smoothstep(-0.22, -0.52, py) * 0.06;
           rgb = [skin[0] * shade, skin[1] * shade * 0.98, skin[2] * shade * 0.96];
-        } else if (front > 0.02 && hairW < 0.96) {
-          const mapped = headToPhotoFit(px, py, fit);
-          if (mapped.x >= 0 && mapped.y >= 0 && mapped.x < pixels.w && mapped.y < pixels.h) {
-            const photo = samplePixel(pixels, mapped.x, mapped.y);
-            const inOval = pointInPoly(mapped.x, mapped.y, oval);
+        } else if (facing > 0.04 && hairW < 0.96 && front) {
+          const sampled = sampleFront(front, px, py);
+          if (sampled) {
+            const photo = sampled.rgb;
             const hairPix = looksLikeHair(photo, skin, hair);
-            const backdrop = photoLooksLikeBackdrop(photo, skin, hair);
-            const skinPix = colorDist(photo, skin) < 62;
-            const edge = inOval ? 1 : Math.max(0, 1 - distToPoly(mapped.x, mapped.y, oval) / 28);
-            const useHair = hairPix && py > hairline - 0.08;
-            if ((inOval || useHair || skinPix) && !backdrop && edge > 0.02) {
-              const w = (inOval && front > 0.28 ? 1 : Math.min(1, front + 0.08)) * edge * (useHair ? 1 : (1 - hairW * 0.55));
-              rgb = [
-                rgb[0] * (1 - w) + photo[0] * w,
-                rgb[1] * (1 - w) + photo[1] * w,
-                rgb[2] * (1 - w) + photo[2] * w,
-              ];
-            }
+            const w = Math.min(1, facing) * sampled.alpha * (hairPix ? 1 : (1 - hairW * 0.25));
+            rgb = [
+              rgb[0] * (1 - w) + photo[0] * w,
+              rgb[1] * (1 - w) + photo[1] * w,
+              rgb[2] * (1 - w) + photo[2] * w,
+            ];
+          }
+        } else if (hairW < 0.55 && py > hairline - 0.02 && pz > 0.04 && front) {
+          const sampled = sampleFront(front, px, py);
+          if (sampled && looksLikeHair(sampled.rgb, skin, hair)) {
+            const photo = sampled.rgb;
+            const w = 0.82 * (1 - hairW) * sampled.alpha;
+            rgb = [
+              rgb[0] * (1 - w) + photo[0] * w,
+              rgb[1] * (1 - w) + photo[1] * w,
+              rgb[2] * (1 - w) + photo[2] * w,
+            ];
           }
         }
         if (ny < -0.42 && hairW < 0.35 && py < -0.05) {
@@ -1413,27 +1769,36 @@ function buildHead(image, face) {
   const lipPts = [0, 37, 39, 40, 267, 269, 270, 17, 84, 314, 61, 291].map((i) => [pts[i].x, pts[i].y]);
   const lip = sampleRegion(pixels, lipPts, [skin[0] * 0.82, skin[1] * 0.62, skin[2] * 0.58], 'avg');
   let hair = sampleHairColor(pixels, pts, map, skin);
-  if ((hair[0] + hair[1] + hair[2]) / 3 > 168) hair = hair.map((c) => c * 0.72);
+  if ((hair[0] + hair[1] + hair[2]) / 3 > 120) hair = hair.map((c) => c * 0.62);
   const cloth = sampleCloth(pixels, pts, map, skin);
-  const portrait = closeMouthPixels(pixels, pts, lip, skin);
+  const photoCanvas = pixelsToCanvas(pixels);
+  const closed = closeMouthWarp(photoCanvas, pts, lip, skin);
+  const portrait = canvasToPixels(closed.canvas);
 
   const skinColor = new THREE.Color().setRGB(skin[0] / 255, skin[1] / 255, skin[2] / 255, THREE.SRGBColorSpace);
   const gnm = gnmHead;
   if (!gnm) throw new Error('head mesh');
 
   const skinGeo = meshFromGnm(gnm.skin);
+  tuckShoulders(skinGeo);
   const fit = fitPhotoToGnm(pts, gnm.anchors);
-  const hairPhotoY = findHairlinePhotoY(portrait, pts, map, skin, hair);
-  fit.hairlineY = Math.max(0.345, Math.min(0.43, photoYToHeadY(hairPhotoY, fit)));
-  const tex = bakeGnmTexture(portrait, pts, skin, hair, fit, skinGeo, lip, [gnm.anchors[9], gnm.anchors[10], gnm.anchors[11]]);
+  const hairPhotoY = findHairlinePhotoY(portrait, closed.pts, map, skin, hair);
+  fit.hairlineY = Math.max(0.31, Math.min(0.36, photoYToHeadY(hairPhotoY, fit) - 0.03));
+  const targets = fitLandmarksToMesh(closed.pts, skinGeo, gnm.anchors, fit);
+  const front = warpFaceFront(closed.canvas, closed.pts, targets);
+  fillFrontHoles(front, 28);
+  sealFrontMouth(front, targets, lip);
+  paintForehead(front, portrait, closed.pts, targets, fit.hairlineY, skin, hair);
+  trimFaceSides(front, targets);
+  fillFrontHoles(front, 6);
+  featherFront(front, skin);
+  const tex = bakeGnmTexture(portrait, closed.pts, skin, hair, fit, skinGeo, lip, [gnm.anchors[9], gnm.anchors[10], gnm.anchors[11]], front);
   const headMesh = new THREE.Mesh(skinGeo, new THREE.MeshPhysicalMaterial({
     map: tex,
-    roughness: 0.62,
+    roughness: 0.86,
     metalness: 0.0,
-    sheen: 0.04,
-    sheenRoughness: 0.8,
-    sheenColor: new THREE.Color(0xffe2cc),
-    envMapIntensity: 0.06,
+    sheen: 0.0,
+    envMapIntensity: 0.02,
   }));
   headMesh.castShadow = true;
   headMesh.receiveShadow = true;
@@ -1455,7 +1820,7 @@ function buildHead(image, face) {
   cavity.visible = false;
 
   const eyes = makeEyeLook(gnm.anchors, sampleIris(pixels, pts));
-  const hairMesh = makeScalpHair(skinGeo, hair, fit.hairlineY);
+  const hairMesh = makeScalpHair(skinGeo, hair, fit.hairlineY, null);
 
   const bust = makeBust(skinColor, cloth, pixels, pts, map);
 
@@ -1474,7 +1839,7 @@ function buildHead(image, face) {
     mouth: teethMesh,
     cavity,
     jaw: teethMesh,
-    basePositions: Float32Array.from(gnm.skin.pos),
+    basePositions: Float32Array.from(skinGeo.attributes.position.array),
     mouthWeights: null,
     jawDelta: gnm.jaw,
     blinkDelta: gnm.blink,
@@ -1551,9 +1916,10 @@ function makeHairAlpha(hairlineY) {
   return tex;
 }
 
-function makeScalpHair(srcGeo, hair, hairlineY) {
+function makeScalpHair(srcGeo, hair, hairlineY, headMap) {
   const pos = srcGeo.attributes.position;
   const nrm = srcGeo.attributes.normal;
+  const srcUv = srcGeo.attributes.uv;
   const idx = srcGeo.index.array;
   const positions = [];
   const normals = [];
@@ -1562,23 +1928,27 @@ function makeScalpHair(srcGeo, hair, hairlineY) {
     const ia = idx[t];
     const ib = idx[t + 1];
     const ic = idx[t + 2];
+    const hairLine = (x, z) => {
+      const side = smoothstep(0.10, 0.26, Math.abs(x));
+      const back = smoothstep(0.04, -0.18, z);
+      return hairlineY - side * 0.07 - back * 0.18;
+    };
     const hairVert = (i) => {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      const front = y > hairlineY - 0.01 && z > 0.02 && Math.abs(x) < 0.23;
-      const side = y > hairlineY - 0.07 && Math.abs(x) > 0.17 && z < 0.12 && z > -0.22;
-      const back = z < -0.04 && y > 0.0;
-      return front || side || back;
+      return y > hairLine(x, z) - 0.004 && y > -0.02;
     };
     const votes = (hairVert(ia) ? 1 : 0) + (hairVert(ib) ? 1 : 0) + (hairVert(ic) ? 1 : 0);
-    if (votes < 2) continue;
+    if (votes < 3) continue;
     for (const i of [ia, ib, ic]) {
       const nx = nrm.getX(i);
       const ny = nrm.getY(i);
       const nz = nrm.getZ(i);
-      const push = 0.016 + hash2(pos.getX(i) * 18, pos.getY(i) * 14) * 0.005;
-      positions.push(pos.getX(i) + nx * push, pos.getY(i) + ny * push + 0.003, pos.getZ(i) + nz * push);
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const edge = smoothstep(hairLine(x, z) - 0.01, hairLine(x, z) + 0.035, y);
+      const push = (0.010 + hash2(x * 18, y * 14) * 0.004) * (0.35 + edge * 0.65);
+      positions.push(x + nx * push, y + ny * push + 0.002, z + nz * push);
       normals.push(nx, ny, nz);
-      uvs.push(pos.getX(i) * 1.6 + 0.5, pos.getY(i) * 1.5 + 0.5);
+      uvs.push(srcUv.getX(i), srcUv.getY(i));
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -1586,14 +1956,13 @@ function makeScalpHair(srcGeo, hair, hairlineY) {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(Array.from({ length: positions.length / 3 }, (_, i) => i));
-  const color = new THREE.Color().setRGB(hair[0] / 255, hair[1] / 255, hair[2] / 255, THREE.SRGBColorSpace);
   smoothNormalsByPosition(geo);
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    color,
-    map: makeHairTexture(hair),
-    roughness: 0.78,
+    color: 0xffffff,
+    map: headMap || makeHairTexture(hair),
+    roughness: 0.82,
     metalness: 0.0,
-    envMapIntensity: 0.08,
+    envMapIntensity: 0.05,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -1771,114 +2140,95 @@ function loftRings(rings, segments) {
 }
 
 function makeBust(skin, cloth, pixels, pts, map) {
-  const clothColor = new THREE.Color().setRGB(
-    Math.min(255, cloth[0] * 1.05 + 4) / 255,
-    Math.min(255, cloth[1] * 1.05 + 4) / 255,
-    Math.min(255, cloth[2] * 1.05 + 6) / 255,
-    THREE.SRGBColorSpace
-  );
+  const clothColor = new THREE.Color().setRGB(cloth[0] / 255, cloth[1] / 255, cloth[2] / 255, THREE.SRGBColorSpace);
   const shirt = sampleShirt(pixels, pts, map, skin);
-  const shirtColor = new THREE.Color().setRGB(shirt[0] / 255, shirt[1] / 255, shirt[2] / 255, THREE.SRGBColorSpace);
-  const clothMat = new THREE.MeshPhysicalMaterial({
+  const shirtLight = (shirt[0] + shirt[1] + shirt[2]) / 3;
+  const shirtRgb = shirtLight > 170 ? shirt : [242, 243, 246];
+  const shirtColor = new THREE.Color().setRGB(shirtRgb[0] / 255, shirtRgb[1] / 255, shirtRgb[2] / 255, THREE.SRGBColorSpace);
+  const clothMat = new THREE.MeshStandardMaterial({
     color: clothColor,
-    roughness: 0.62,
+    roughness: 0.78,
     metalness: 0.02,
-    sheen: 0.22,
-    sheenColor: clothColor.clone().offsetHSL(0, 0, 0.12),
-    envMapIntensity: 0.24,
+    envMapIntensity: 0.12,
   });
-  const shirtMat = new THREE.MeshPhysicalMaterial({
+  const shirtMat = new THREE.MeshStandardMaterial({
     color: shirtColor,
-    roughness: 0.46,
+    roughness: 0.62,
     metalness: 0,
-    sheen: 0.12,
-    sheenColor: new THREE.Color(0xffffff),
-    envMapIntensity: 0.22,
+    envMapIntensity: 0.1,
   });
 
   const shoulders = new THREE.Mesh(loftRings([
-    { y: -0.22, rx: 0.34, rz: 0.28, z: -0.05, slope: 0.00 },
-    { y: -0.32, rx: 0.52, rz: 0.36, z: -0.04, slope: 0.01, chest: 0.02 },
-    { y: -0.48, rx: 0.70, rz: 0.38, z: -0.02, slope: 0.02, chest: 0.04 },
-    { y: -0.66, rx: 0.82, rz: 0.36, z: 0.00, slope: 0.03, chest: 0.05 },
-    { y: -0.84, rx: 0.88, rz: 0.34, z: -0.01, slope: 0.012, chest: 0.04 },
-    { y: -1.02, rx: 0.78, rz: 0.30, z: -0.02, slope: 0.00 },
-  ], 80), clothMat);
-  shoulders.material.side = THREE.DoubleSide;
-
-  const chest = new THREE.Mesh(loftRings([
-    { y: -0.24, rx: 0.20, rz: 0.16, z: 0.02, slope: 0.00 },
-    { y: -0.34, rx: 0.34, rz: 0.22, z: 0.04, slope: 0.00, chest: 0.02 },
-    { y: -0.50, rx: 0.46, rz: 0.24, z: 0.05, slope: 0.00, chest: 0.03 },
-    { y: -0.70, rx: 0.50, rz: 0.22, z: 0.04, slope: 0.00 },
-  ], 48), clothMat);
-  chest.material = clothMat;
-  chest.castShadow = true;
+    { y: -0.10, rx: 0.20, rz: 0.175, z: -0.03, slope: 0.00 },
+    { y: -0.24, rx: 0.32, rz: 0.24, z: -0.02, slope: 0.012, chest: 0.025 },
+    { y: -0.32, rx: 0.40, rz: 0.28, z: -0.02, slope: 0.02, chest: 0.03 },
+    { y: -0.40, rx: 0.48, rz: 0.30, z: -0.01, slope: 0.03, chest: 0.04 },
+    { y: -0.56, rx: 0.64, rz: 0.32, z: 0.00, slope: 0.03, chest: 0.04 },
+    { y: -0.76, rx: 0.74, rz: 0.31, z: 0.00, slope: 0.015, chest: 0.02 },
+    { y: -1.00, rx: 0.68, rz: 0.28, z: -0.01, slope: 0.00 },
+  ], 72), clothMat);
   shoulders.castShadow = true;
   shoulders.receiveShadow = true;
 
+  const collarBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.20, 0.24, 0.07, 36, 1, true),
+    clothMat,
+  );
+  collarBand.position.set(0, -0.165, -0.03);
+  collarBand.scale.set(0.92, 1, 0.88);
+
   const shirtShape = new THREE.Shape();
-  shirtShape.moveTo(-0.10, 0.055);
-  shirtShape.lineTo(0.10, 0.055);
-  shirtShape.lineTo(0.12, -0.07);
-  shirtShape.lineTo(0.035, -0.13);
-  shirtShape.lineTo(0.0, -0.045);
-  shirtShape.lineTo(-0.035, -0.13);
-  shirtShape.lineTo(-0.12, -0.07);
+  shirtShape.moveTo(-0.07, 0.10);
+  shirtShape.lineTo(0.07, 0.10);
+  shirtShape.lineTo(0.11, -0.02);
+  shirtShape.lineTo(0.045, -0.28);
+  shirtShape.lineTo(0, -0.10);
+  shirtShape.lineTo(-0.045, -0.28);
+  shirtShape.lineTo(-0.11, -0.02);
   shirtShape.closePath();
   const shirtFront = new THREE.Mesh(new THREE.ShapeGeometry(shirtShape), shirtMat);
-  shirtFront.position.set(0, -0.255, 0.175);
-  shirtFront.rotation.x = 0.22;
+  shirtFront.position.set(0, -0.24, 0.275);
+  shirtFront.rotation.x = -0.22;
 
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.045, 32, 1, true), clothMat);
-  collar.position.set(0, -0.23, -0.03);
-  collar.scale.set(1.05, 1, 0.9);
-  collar.castShadow = true;
-  const neckFill = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 12), clothMat);
-  neckFill.scale.set(1.2, 0.35, 0.7);
-  neckFill.position.set(0, -0.30, -0.06);
-  const neckSkin = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.155, 0.19, 0.16, 28, 1, true),
-    new THREE.MeshPhysicalMaterial({
-      color: skin,
-      roughness: 0.55,
-      metalness: 0,
-      sheen: 0.16,
-      sheenColor: new THREE.Color(0xffe2cc),
-      envMapIntensity: 0.16,
-      side: THREE.DoubleSide,
-    }),
-  );
-  neckSkin.position.set(0, -0.20, -0.04);
-  neckSkin.scale.set(1.12, 1.2, 1.08);
-  neckSkin.castShadow = true;
+  const collarL = new THREE.Mesh(new THREE.ShapeGeometry((() => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.012, 0.045);
+    s.lineTo(-0.09, 0.012);
+    s.lineTo(-0.062, -0.04);
+    s.lineTo(-0.01, -0.008);
+    s.closePath();
+    return s;
+  })()), shirtMat);
+  collarL.position.set(0, -0.175, 0.255);
+  collarL.rotation.x = -0.42;
+  const collarR = collarL.clone();
+  collarR.scale.x = -1;
 
   const tieColor = sampleTie(pixels, pts, map, cloth);
-  const tieMat = new THREE.MeshPhysicalMaterial({
+  const tieMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color().setRGB(tieColor[0] / 255, tieColor[1] / 255, tieColor[2] / 255, THREE.SRGBColorSpace),
-    roughness: 0.36,
+    roughness: 0.42,
     metalness: 0.04,
-    sheen: 0.4,
-    sheenColor: new THREE.Color(0x8eb6e0),
   });
   const blade = new THREE.Shape();
-  blade.moveTo(-0.022, 0.10);
-  blade.lineTo(0.022, 0.10);
-  blade.lineTo(0.040, -0.16);
-  blade.lineTo(0, -0.24);
-  blade.lineTo(-0.040, -0.16);
+  blade.moveTo(-0.016, 0.07);
+  blade.lineTo(0.016, 0.07);
+  blade.lineTo(0.028, -0.20);
+  blade.lineTo(0, -0.28);
+  blade.lineTo(-0.028, -0.20);
   blade.closePath();
-  const tie = new THREE.Mesh(new THREE.ExtrudeGeometry(blade, { depth: 0.012, bevelEnabled: false }), tieMat);
-  tie.position.set(0, -0.36, 0.27);
-  tie.rotation.x = 0.12;
-  tie.castShadow = true;
+  const tie = new THREE.Mesh(new THREE.ShapeGeometry(blade), tieMat);
+  tie.position.set(0, -0.34, 0.292);
+  tie.rotation.x = -0.10;
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), tieMat);
+  knot.scale.set(1.05, 0.8, 0.55);
+  knot.position.set(0, -0.205, 0.268);
 
-  const knot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.042, 0.026), tieMat);
-  knot.position.set(0, -0.275, 0.19);
-  knot.rotation.x = 0.25;
+  collarBand.position.set(0, -0.128, -0.012);
+  collarBand.scale.set(1.04, 1.45, 0.98);
 
   const group = new THREE.Group();
-  group.add(shoulders, chest, neckFill, neckSkin, collar, shirtFront, tie, knot);
+  group.add(shoulders, collarBand, shirtFront, collarL, collarR, tie, knot);
   return group;
 }
 
@@ -2039,8 +2389,8 @@ function ensureRenderer() {
   const mobile = Math.min(window.innerWidth, window.innerHeight) < 700;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.88;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   state.renderer = renderer;
@@ -2055,9 +2405,9 @@ function ensureRenderer() {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  const hemi = new THREE.HemisphereLight(0xfff1dd, 0x08070a, 0.12);
+  const hemi = new THREE.HemisphereLight(0xfff1dd, 0x1a1410, 0.62);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff3e4, 1.15);
+  const key = new THREE.DirectionalLight(0xfff3e4, 0.42);
   key.position.set(1.8, 2.6, 2.4);
   key.castShadow = true;
   key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
@@ -2065,10 +2415,10 @@ function ensureRenderer() {
   key.shadow.camera.far = 10;
   key.shadow.bias = -0.0008;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xd7e4ff, 0.42);
+  const fill = new THREE.DirectionalLight(0xd7e4ff, 0.28);
   fill.position.set(-2.6, 0.5, 1.8);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xffd0a0, 0.85);
+  const rim = new THREE.DirectionalLight(0xffd0a0, 0.38);
   rim.position.set(-1.2, 1.9, -2.5);
   scene.add(rim);
   const backFill = new THREE.DirectionalLight(0xc9d6ea, 0.22);
@@ -2196,9 +2546,9 @@ function applyMouth(amount, blinkAmt) {
   pos.needsUpdate = true;
   smoothNormalsByPosition(state.faceMesh.geometry);
   if (state.eyes) state.eyes.visible = close < 0.42;
-  if (state.cavity) state.cavity.visible = amount > 0.10;
+  if (state.cavity) state.cavity.visible = amount > 0.16;
   if (state.mouth && state.teethBase) {
-    state.mouth.visible = amount > 0.08;
+    state.mouth.visible = amount > 0.14;
     const tpos = state.mouth.geometry.attributes.position;
     for (let i = 0; i < tpos.count; i++) {
       const y = state.teethBase[i * 3 + 1];
