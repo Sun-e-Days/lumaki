@@ -1,8 +1,7 @@
 /* Add Depth ripple and Cascade to Lumaki's How they move list. */
 (function () {
-  const moves = document.getElementById('moves');
   const source = document.getElementById('gl');
-  if (!moves || !source) return;
+  if (!source) return;
 
   const extra = [
     { id: 'depth-ripple', label: 'Depth ripple' },
@@ -11,8 +10,16 @@
 
   let overlay = null;
   let running = 0;
+  let boundMoves = null;
+
+  function movesRoot() {
+    return document.getElementById('moves');
+  }
 
   function ensureButtons() {
+    const moves = movesRoot();
+    if (!moves) return;
+    bindMoves(moves);
     if (!moves.querySelector('button')) return;
     extra.forEach((item) => {
       if (moves.querySelector(`[data-shift="${item.id}"]`)) return;
@@ -33,7 +40,10 @@
       overlay = null;
     }
     source.style.visibility = '';
-    moves.querySelectorAll('[data-shift]').forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
+    const moves = movesRoot();
+    if (moves) {
+      moves.querySelectorAll('[data-shift]').forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
+    }
   }
 
   function sampleCanvas() {
@@ -146,11 +156,22 @@
     requestAnimationFrame(frame);
   }
 
-  moves.addEventListener('click', (event) => {
+  function onMovesClick(event) {
     const btn = event.target.closest('button');
     if (btn && !btn.dataset.shift) stop();
-  });
+  }
 
-  new MutationObserver(ensureButtons).observe(moves, { childList: true });
+  function bindMoves(moves) {
+    if (boundMoves === moves) return;
+    if (boundMoves) boundMoves.removeEventListener('click', onMovesClick);
+    boundMoves = moves;
+    moves.addEventListener('click', onMovesClick);
+  }
+
+  new MutationObserver(ensureButtons).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
   ensureButtons();
+  setInterval(ensureButtons, 800);
 })();
