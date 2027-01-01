@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2. One Settings list — Lumaki settings</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#0a0910;color:#f1ece4;font:16px/1.4 system-ui,sans-serif}
+.wrap{max-width:420px;margin:0 auto;padding:16px}
+a.back{color:#ffc98f}
+h1{font-size:22px;margin:10px 0 6px}
+.note{color:#bdb7ad;margin:0 0 14px}
+.phone{height:720px;border:1px solid #2b2a28;border-radius:28px;overflow:hidden;position:relative;background:#070605}
+.face{position:absolute;inset:0;background:radial-gradient(circle at 50% 38%,#3a2a22 0 18%,transparent 19%),radial-gradient(circle at 50% 42%,#5a4034 0 28%,#1a1410 52%,#070605 78%)}
+.top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #3a3440;background:rgba(15,14,13,.86);color:#f1ece4}
+.chip.accent{background:#ffc98f;border-color:#ffc98f;color:#1a1208}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:rgba(15,14,13,.96);border-top:1px solid #2b2a28;padding:14px}
+.row{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;margin-top:8px;padding:8px 14px;border-radius:14px;border:1px solid #3a3835;background:#1b1a19;color:#f1ece4;text-align:left}
+.row small{display:block;color:#aaa59d;font-weight:400}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">Back to the list</a>
+  <h1>2. One Settings list</h1>
+  <p class="note">One Settings button opens Picture, Look, Words, Talk, and Share. Each row is one job.</p>
+  <div class="phone">
+    <div class="face"></div>
+    <div id="home">
+      <div class="top">
+        <button class="chip">Pause</button>
+        <button class="chip accent" id="open">Settings</button>
+      </div>
+      <div class="sheet">
+        <button class="row" id="open2"><span>Settings<small>Picture, look, talk, share</small></span><span>›</span></button>
+      </div>
+    </div>
+    <div id="list" class="sheet hidden">
+      <button class="chip" id="close">Close</button>
+      <h2 style="margin:12px 0 4px">Settings</h2>
+      <button class="row" data-go="picture"><span>Picture<small>Add a photo or use the camera</small></span><span>›</span></button>
+      <button class="row" data-go="look"><span>Look<small>Style, color, and 3D</small></span><span>›</span></button>
+      <button class="row" data-go="words"><span>Words<small>Name, clock, weather</small></span><span>›</span></button>
+      <button class="row" data-go="talk"><span>Talk<small>Voice and conversation</small></span><span>›</span></button>
+      <button class="row" data-go="share"><span>Share<small>Save, record, send</small></span><span>›</span></button>
+    </div>
+    <div id="detail" class="sheet hidden">
+      <button class="chip" id="backlist">Settings</button>
+      <h2 id="detailtitle" style="margin:12px 0 4px"></h2>
+      <button class="row" id="detailmain"></button>
+      <button class="row"><span>More<small>Fine controls stay here</small></span><span>›</span></button>
+    </div>
+  </div>
+</div>
+<script>
+const home = document.getElementById('home');
+const list = document.getElementById('list');
+const detail = document.getElementById('detail');
+const titles = {
+  picture: ['Picture', 'Add a photo'],
+  look: ['Look', 'Pick a style'],
+  words: ['Words', 'Type a name or words'],
+  talk: ['Talk', 'Start talking'],
+  share: ['Share', 'Share this picture']
+};
+function show(which) {
+  home.classList.toggle('hidden', which !== 'home');
+  list.classList.toggle('hidden', which !== 'list');
+  detail.classList.toggle('hidden', which !== 'detail');
+}
+document.getElementById('open').onclick = () => show('list');
+document.getElementById('open2').onclick = () => show('list');
+document.getElementById('close').onclick = () => show('home');
+document.getElementById('backlist').onclick = () => show('list');
+document.querySelectorAll('[data-go]').forEach((btn) => {
+  btn.onclick = () => {
+    const [title, main] = titles[btn.dataset.go];
+    document.getElementById('detailtitle').textContent = title;
+    document.getElementById('detailmain').textContent = main;
+    show('detail');
+  };
+});
+</script>
+</body>
+</html>

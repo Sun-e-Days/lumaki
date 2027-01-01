@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1. Today — Lumaki settings</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#0a0910;color:#f1ece4;font:16px/1.4 system-ui,sans-serif}
+.wrap{max-width:420px;margin:0 auto;padding:16px}
+a.back{color:#ffc98f}
+h1{font-size:22px;margin:10px 0 6px}
+.note{color:#bdb7ad;margin:0 0 14px}
+.phone{height:720px;border:1px solid #2b2a28;border-radius:28px;overflow:hidden;position:relative;background:#070605}
+.face{position:absolute;inset:0;background:radial-gradient(circle at 50% 38%,#3a2a22 0 18%,transparent 19%),radial-gradient(circle at 50% 42%,#5a4034 0 28%,#1a1410 52%,#070605 78%)}
+.top{position:absolute;top:12px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;padding:0 10px;border-radius:18px;border:1px solid #3a3440;background:rgba(15,14,13,.86);color:#f1ece4}
+.sheet{position:absolute;left:0;right:0;bottom:68px;background:rgba(15,14,13,.96);border-top:1px solid #2b2a28;padding:14px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{min-height:64px;border-radius:14px;border:1px solid #3a3835;background:#1b1a19;color:#f1ece4}
+.card.on{background:#3b2c1c;border-color:#e8a566;color:#ffd3a4}
+.tabs{position:absolute;left:0;right:0;bottom:0;display:flex;height:68px;border-top:1px solid #2b2a28;background:#0f0e0d}
+.tabs span{flex:1;display:flex;align-items:center;justify-content:center;color:#aaa59d;font-size:11px}
+.tabs span.on{color:#ffbd7a}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">Back to the list</a>
+  <h1>1. Today</h1>
+  <p class="note">Seven tabs, a crowded top bar, and Fine tune hidden under each tray.</p>
+  <div class="phone">
+    <div class="face"></div>
+    <div class="top">
+      <button class="chip">Pause</button>
+      <button class="chip">Save</button>
+      <button class="chip">Record</button>
+      <button class="chip">Touch</button>
+      <button class="chip">More</button>
+    </div>
+    <div class="sheet">
+      <b>Pieces</b>
+      <div class="cards" style="margin-top:10px">
+        <button class="card on">Dots</button>
+        <button class="card">Sand</button>
+        <button class="card">Hex</button>
+        <button class="card">Puzzle</button>
+      </div>
+      <p class="note" style="margin-top:10px">Fine tune is hidden below this tray.</p>
+    </div>
+    <div class="tabs">
+      <span class="on">Photo</span><span>Pieces</span><span>Letters</span><span>Color</span><span>Sound</span><span>Talk</span><span>Share</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>
