@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Marble Drop</title>
+    <meta
+      name="description"
+      content="Turn Discord names into PBR marbles and race them down a chaotic track. The winner is unknown until the finish."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=IBM+Plex+Mono:wght@500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+
+    <header class="hud">
+      <div>
+        <p class="eyebrow">Marble Drop</p>
+        <h1>Colosseum Derby</h1>
+      </div>
+      <div class="hud-stats">
+        <div><span>Roster</span><strong id="stat-count">0</strong></div>
+        <div><span>Clock</span><strong id="stat-clock">0.0s</strong></div>
+        <div><span>Leader</span><strong id="stat-leader">—</strong></div>
+      </div>
+    </header>
+
+    <aside class="panel" id="panel">
+      <button class="panel-toggle" id="panel-toggle" type="button">Roster</button>
+      <div class="panel-body">
+        <p class="lede">
+          Paste up to 4000 Discord names. They drop as PBR marbles through a
+          colosseum course with wooden wheels, candy lanes, and jungle hammers.
+        </p>
+
+        <label for="names">Names from Discord</label>
+        <textarea
+          id="names"
+          rows="8"
+          maxlength="160000"
+          placeholder="One name per line, or paste a copied member list"
+        ></textarea>
+        <div class="row">
+          <button type="button" id="load-sample">Load sample names</button>
+          <button type="button" id="clear-names">Clear</button>
+        </div>
+        <p class="hint" id="roster-hint">0 marbles ready. Limit 4000.</p>
+
+        <label for="guild">Import a Discord server</label>
+        <div class="row">
+          <input id="guild" inputmode="numeric" placeholder="Server ID" maxlength="25" />
+          <button type="button" id="import-discord">Import</button>
+        </div>
+        <p class="hint" id="discord-hint">
+          Paste names anytime. Live import needs a bot token on the server.
+        </p>
+
+        <label for="material">Marble material</label>
+        <select id="material">
+          <option value="candy">PBR candy glass</option>
+          <option value="chrome">PBR chrome</option>
+          <option value="crystal">PBR crystal</option>
+        </select>
+
+        <div class="row actions">
+          <button type="button" class="primary" id="start" disabled>Drop marbles</button>
+          <button type="button" id="reset" disabled>Reset</button>
+        </div>
+        <p class="hint">The race runs on live physics for about 30–45 seconds. Nothing is pre-picked.</p>
+      </div>
+    </aside>
+
+    <ol class="board" id="board" hidden></ol>
+
+    <div class="winner" id="winner" hidden>
+      <p class="eyebrow">Photo finish</p>
+      <h2 id="winner-name">Winner</h2>
+      <p id="winner-meta"></p>
+      <button type="button" class="primary" id="again">Race again</button>
+    </div>
+
+    <div class="labels" id="labels"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
