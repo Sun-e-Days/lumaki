@@ -23,6 +23,10 @@ const state = {
   basePositions: null,
   mouthWeights: null,
   clock: new THREE.Clock(),
+  holdStill: false,
+  viewName: 'front',
+  frameDist: 2.6,
+  frameTarget: new THREE.Vector3(0, -0.02, 0),
   blink: 0,
   nextBlink: 1.6,
   speaking: false,
@@ -77,6 +81,7 @@ function mountUi() {
           <button type="button" data-view="front">Front</button>
           <button type="button" data-view="side">Side</button>
           <button type="button" data-view="back">Back</button>
+          <button type="button" id="lh-new">New photo</button>
         </div>
         <form class="lh-chat" id="lh-form">
           <button type="button" id="lh-mic" title="Talk">Talk</button>
@@ -98,6 +103,11 @@ function mountUi() {
   $('lh-mic').addEventListener('click', toggleMic);
   root.querySelectorAll('[data-view]').forEach((btn) => {
     btn.addEventListener('click', () => setView(btn.dataset.view));
+  });
+  $('lh-new').addEventListener('click', () => {
+    speechSynthesis.cancel();
+    state.speaking = false;
+    showChoose();
   });
 }
 
@@ -246,7 +256,7 @@ async function processBlob(blob) {
     faces.sort((a, b) => (b.box[2] * b.box[3]) - (a.box[2] * a.box[3]));
     const face = faces[0];
     const extra = faces.length > 1;
-    showWork('Reading the face and building the sides and back…', 62);
+    showWork(extra ? 'More than one face. Using the largest one…' : 'Reading the face and building the sides and back…', 62);
     await new Promise((r) => setTimeout(r, 30));
     const built = buildHead(image, face);
     showWork('Lighting the head…', 86);
@@ -316,266 +326,582 @@ async function getHuman() {
   return human;
 }
 
-function sampleColor(image, points, fallback, rejectBright) {
+function readPixels(image) {
   const canvas = document.createElement('canvas');
   const w = canvas.width = image.naturalWidth || image.width;
   const h = canvas.height = image.naturalHeight || image.height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(image, 0, 0);
-  let r = 0, g = 0, b = 0, n = 0;
+  return { w, h, data: ctx.getImageData(0, 0, w, h).data };
+}
+
+function samplePixel(pixels, x, y) {
+  const { w, h, data } = pixels;
+  const x0 = Math.max(0, Math.min(w - 1, Math.floor(x)));
+  const y0 = Math.max(0, Math.min(h - 1, Math.floor(y)));
+  const x1 = Math.min(w - 1, x0 + 1);
+  const y1 = Math.min(h - 1, y0 + 1);
+  const tx = Math.max(0, Math.min(1, x - x0));
+  const ty = Math.max(0, Math.min(1, y - y0));
+  const at = (px, py) => {
+    const i = (py * w + px) * 4;
+    return [data[i], data[i + 1], data[i + 2]];
+  };
+  const a = at(x0, y0), b = at(x1, y0), c = at(x0, y1), d = at(x1, y1);
+  const mix = (p, q, t) => p + (q - p) * t;
+  return [
+    mix(mix(a[0], b[0], tx), mix(c[0], d[0], tx), ty),
+    mix(mix(a[1], b[1], tx), mix(c[1], d[1], tx), ty),
+    mix(mix(a[2], b[2], tx), mix(c[2], d[2], tx), ty),
+  ];
+}
+
+function averageColor(samples, fallback) {
+  if (!samples.length) return fallback.slice();
+  let r = 0, g = 0, b = 0;
+  for (const s of samples) { r += s[0]; g += s[1]; b += s[2]; }
+  return [r / samples.length, g / samples.length, b / samples.length];
+}
+
+function sampleRegion(pixels, points, fallback, mode) {
+  const picked = [];
   for (const [x, y] of points) {
-    const px = Math.max(0, Math.min(w - 1, Math.round(x)));
-    const py = Math.max(0, Math.min(h - 1, Math.round(y)));
-    const d = ctx.getImageData(px, py, 1, 1).data;
-    const sum = d[0] + d[1] + d[2];
-    if (sum < 36) continue;
-    if (rejectBright && sum > 620) continue;
-    r += d[0]; g += d[1]; b += d[2]; n++;
+    const c = samplePixel(pixels, x, y);
+    const sum = c[0] + c[1] + c[2];
+    if (sum < 28 || sum > 720) continue;
+    picked.push(c);
   }
-  if (!n) return fallback.clone ? fallback.clone() : fallback;
-  return new THREE.Color().setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace);
+  if (picked.length < 3) return fallback.slice();
+  if (mode === 'dark') {
+    picked.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
+    return averageColor(picked.slice(0, Math.max(3, Math.floor(picked.length * 0.4))), fallback);
+  }
+  return averageColor(picked, fallback);
 }
 
 function meshPoints(face) {
   return face.mesh.map((p) => ({ x: p[0], y: p[1], z: p[2] || 0 }));
 }
 
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function sculptHeadPoint(x, y, z) {
+  // Unit sphere -> a head: narrower than a ball, fuller at the back, tapered jaw.
+  let px = x * 0.62;
+  let py = y * 1.08;
+  let pz = z * 0.74;
+
+  if (py > 0.18) {
+    const t = smoothstep(0.18, 1.02, py);
+    px *= 1 + t * 0.05;
+    pz *= 1 + t * 0.04;
+  }
+
+  // Back of the skull.
+  if (pz < -0.08 && py > -0.25) {
+    const back = smoothstep(-0.08, -0.62, pz);
+    const high = smoothstep(-0.25, 0.35, py);
+    pz -= back * high * 0.07;
+    px *= 1 + back * high * 0.03;
+  }
+
+  // Flatten the face so the portrait sits on a face, not a ball.
+  if (pz > 0.22 && py > -0.42 && py < 0.48 && Math.abs(px) < 0.42) {
+    const face = smoothstep(0.22, 0.52, pz) * (1 - smoothstep(0.28, 0.42, Math.abs(px)));
+    pz = pz * (1 - face * 0.10) + 0.46 * face * 0.10;
+  }
+
+  // Temples sit in a little.
+  if (py > 0.08 && py < 0.42 && Math.abs(px) > 0.34) {
+    const t = smoothstep(0.34, 0.56, Math.abs(px));
+    px *= 1 - t * 0.06;
+  }
+
+  // Jaw and chin.
+  if (py < 0.02) {
+    const t = smoothstep(0.02, -0.78, py);
+    px *= 1 - t * 0.18;
+    if (pz > 0.05) pz += t * 0.035;
+    if (pz < -0.05) pz *= 1 - t * 0.08;
+  }
+  if (py < -0.48 && pz > 0.08 && Math.abs(px) < 0.22) {
+    const t = smoothstep(-0.48, -0.92, py);
+    pz += t * 0.045;
+    py -= t * 0.015;
+  }
+
+  // Under the jaw, the form narrows toward the neck without pinching to a point.
+  if (py < -0.74) {
+    const t = smoothstep(-0.74, -1.08, py);
+    px *= 1 - t * 0.20;
+    pz *= 1 - t * 0.12;
+    pz -= t * 0.04;
+  }
+  return [px, py, pz];
+}
+
+function addFaceRelief(geo, relief) {
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    let z = pos.getZ(i);
+    if (z < 0.04) continue;
+    const nose = Math.exp(-((x - relief.noseX) ** 2) / (2 * 0.055 ** 2) - ((y - relief.noseY) ** 2) / (2 * 0.10 ** 2));
+    const bridge = Math.exp(-((x - relief.noseX) ** 2) / (2 * 0.038 ** 2) - ((y - (relief.noseY + 0.13)) ** 2) / (2 * 0.11 ** 2));
+    const lips = Math.exp(-((x - relief.mouthX) ** 2) / (2 * 0.10 ** 2) - ((y - relief.mouthY) ** 2) / (2 * 0.038 ** 2));
+    const chin = Math.exp(-((x - relief.mouthX) ** 2) / (2 * 0.09 ** 2) - ((y - (relief.mouthY - 0.15)) ** 2) / (2 * 0.055 ** 2));
+    const brow = Math.exp(-((y - (relief.eyeY + 0.07)) ** 2) / (2 * 0.035 ** 2)) * (1 - smoothstep(0.16, 0.34, Math.abs(x)));
+    const socketL = Math.exp(-((x - relief.eyeLX) ** 2) / (2 * 0.055 ** 2) - ((y - relief.eyeY) ** 2) / (2 * 0.032 ** 2));
+    const socketR = Math.exp(-((x - relief.eyeRX) ** 2) / (2 * 0.055 ** 2) - ((y - relief.eyeY) ** 2) / (2 * 0.032 ** 2));
+    const cheekL = Math.exp(-((x - relief.eyeLX) ** 2) / (2 * 0.08 ** 2) - ((y - (relief.eyeY - 0.12)) ** 2) / (2 * 0.06 ** 2));
+    const cheekR = Math.exp(-((x - relief.eyeRX) ** 2) / (2 * 0.08 ** 2) - ((y - (relief.eyeY - 0.12)) ** 2) / (2 * 0.06 ** 2));
+    z += nose * relief.noseAmt + bridge * relief.noseAmt * 0.42 + lips * 0.022 + chin * 0.028;
+    z += brow * 0.028 + (cheekL + cheekR) * 0.02;
+    z -= (socketL + socketR) * 0.028;
+    pos.setZ(i, z);
+  }
+  pos.needsUpdate = true;
+}
+
+function hairAmount(x, y, z, hairlineY) {
+  const ax = Math.abs(x);
+  const back = smoothstep(0.22, -0.42, z);
+  const side = smoothstep(0.22, 0.50, ax);
+  let line = hairlineY;
+  line -= side * 0.28;
+  line -= back * 0.55;
+  const crown = 1 - smoothstep(0.0, 0.18, ax);
+  line += crown * (1 - back) * 0.025;
+  // Keep hair off the ears.
+  const earBand = smoothstep(0.46, 0.58, ax) * (1 - back) * smoothstep(0.18, -0.05, y) * smoothstep(-0.28, -0.08, y);
+  const amt = smoothstep(line - 0.20, line + 0.12, y);
+  return amt * (1 - earBand * 0.85);
+}
+
+function addHairVolume(geo, hairlineY) {
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const amt = hairAmount(x, y, z, hairlineY);
+    if (amt < 0.02) continue;
+    const len = Math.hypot(x, y, z) || 1;
+    const push = amt * 0.024;
+    pos.setXYZ(i, x + (x / len) * push, y + (y / len) * push * 0.7, z + (z / len) * push);
+  }
+  pos.needsUpdate = true;
+}
+
+function makeHeadGeometry(relief, hairlineY) {
+  const geo = new THREE.SphereGeometry(1, 112, 84);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const [x, y, z] = sculptHeadPoint(pos.getX(i), pos.getY(i), pos.getZ(i));
+    pos.setXYZ(i, x, y, z);
+  }
+  addFaceRelief(geo, relief);
+  addHairVolume(geo, hairlineY);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function photoToHead(px, py, map) {
+  return {
+    x: ((px - map.cx) / (map.faceW * 0.5)) * map.halfX,
+    y: map.faceY - ((py - map.cy) / (map.faceH * 0.5)) * map.halfY,
+  };
+}
+
+function headToPhoto(x, y, map) {
+  return {
+    x: map.cx + (x / map.halfX) * (map.faceW * 0.5),
+    y: map.cy - ((y - map.faceY) / map.halfY) * (map.faceH * 0.5),
+  };
+}
+
+function colorDist(a, b) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+function hash2(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function medianColor(samples, fallback) {
+  if (samples.length < 4) return fallback.slice();
+  const channel = (k) => {
+    const vals = samples.map((s) => s[k]).sort((a, b) => a - b);
+    return vals[Math.floor(vals.length / 2)];
+  };
+  return [channel(0), channel(1), channel(2)];
+}
+
+function sampleHairColor(pixels, pts, map, skin) {
+  const samples = [];
+  const top = pts[10];
+  for (let row = 0; row < 6; row++) {
+    const y = top.y - map.faceH * (0.04 + row * 0.028);
+    for (let col = -6; col <= 6; col++) {
+      const x = top.x + col * map.faceW * 0.04;
+      if (x < 1 || y < 1 || x >= pixels.w - 1 || y >= pixels.h - 1) continue;
+      const c = samplePixel(pixels, x, y);
+      const sat = Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]);
+      const light = (c[0] + c[1] + c[2]) / 3;
+      if (sat > 52 || light > 225) continue;
+      if (colorDist(c, skin) < 26) continue;
+      samples.push(c);
+    }
+  }
+  const fallback = [skin[0] * 0.42, skin[1] * 0.34, skin[2] * 0.30];
+  if (samples.length < 4) return fallback;
+  samples.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
+  const dark = samples.slice(0, Math.max(4, Math.floor(samples.length * 0.62)));
+  const color = medianColor(dark, fallback);
+  // Keep hair darker than skin so the front light does not wash it out.
+  return [color[0] * 0.62, color[1] * 0.62, color[2] * 0.62];
+}
+
+function findHairlinePhotoY(pixels, pts, map, skin, hair) {
+  const x = pts[10].x;
+  // Walk up from the forehead and stop at the first hair pixels. That is the hairline.
+  for (let i = 0; i < Math.round(map.faceH * 0.42); i++) {
+    const y = pts[10].y + map.faceH * 0.02 - i;
+    if (y < 1) break;
+    const c = samplePixel(pixels, x, y);
+    const c2 = samplePixel(pixels, x - map.faceW * 0.08, y);
+    const c3 = samplePixel(pixels, x + map.faceW * 0.08, y);
+    if (looksLikeHair(c, skin, hair) && (looksLikeHair(c2, skin, hair) || looksLikeHair(c3, skin, hair))) return y;
+  }
+  return pts[10].y - map.faceH * 0.05;
+}
+
+function looksLikeHair(photo, skin, hair) {
+  const sat = Math.max(photo[0], photo[1], photo[2]) - Math.min(photo[0], photo[1], photo[2]);
+  if (sat > 58) return false;
+  return colorDist(photo, hair) + 8 < colorDist(photo, skin) && colorDist(photo, hair) < 78;
+}
+
+function bakeHeadTexture(pixels, pts, map, skin, hair, hairlineY) {
+  const mobile = Math.min(window.innerWidth, window.innerHeight) < 700;
+  const size = mobile ? 768 : 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const out = ctx.createImageData(size, size);
+  const oval = FACE_OVAL.map((i) => [pts[i].x, pts[i].y]);
+
+  for (let py = 0; py < size; py++) {
+    const v = py / (size - 1);
+    const phi = v * Math.PI;
+    const sinPhi = Math.sin(phi);
+    const cosPhi = Math.cos(phi);
+    for (let px = 0; px < size; px++) {
+      const u = px / (size - 1);
+      const theta = u * Math.PI * 2;
+      const sx = -Math.cos(theta) * sinPhi;
+      const sy = cosPhi;
+      const sz = Math.sin(theta) * sinPhi;
+      const [x, y, z] = sculptHeadPoint(sx, sy, sz);
+      const hairAmt = hairAmount(x, y, z, hairlineY);
+
+      const n1 = hash2(x * 17.0, y * 19.0 + z * 8.0);
+      const n2 = hash2(x * 41.0 + 2.2, z * 37.0 + y * 5.0);
+      const strand = 0.84 + n1 * 0.20 + n2 * 0.08;
+      const under = smoothstep(-0.35, -0.85, y) * 0.10;
+      let rgb = [
+        skin[0] * (1 - under),
+        skin[1] * (1 - under * 1.05),
+        skin[2] * (1 - under * 1.1),
+      ];
+      if (hairAmt > 0) {
+        const hr = hair[0] * strand;
+        const hg = hair[1] * strand;
+        const hb = hair[2] * strand;
+        rgb = [
+          rgb[0] * (1 - hairAmt) + hr * hairAmt,
+          rgb[1] * (1 - hairAmt) + hg * hairAmt,
+          rgb[2] * (1 - hairAmt) + hb * hairAmt,
+        ];
+      }
+
+      const mapped = headToPhoto(x, y, map);
+      // Photo stays on the front plane. Cheeks, sides, and the back use estimated skin.
+      const front = smoothstep(0.16, 0.46, z) * (1 - smoothstep(0.28, 0.42, Math.abs(x)));
+      if (front > 0.02 && mapped.x >= 0 && mapped.y >= 0 && mapped.x < pixels.w && mapped.y < pixels.h) {
+        const photo = samplePixel(pixels, mapped.x, mapped.y);
+        const inOval = pointInPoly(mapped.x, mapped.y, oval);
+        const ovalDist = distToPoly(mapped.x, mapped.y, oval);
+        const ovalSoft = inOval
+          ? smoothstep(0, map.faceW * 0.10, ovalDist)
+          : (1 - smoothstep(0, map.faceW * 0.06, ovalDist));
+        let weight = 0;
+        if ((inOval || ovalSoft > 0.18) && hairAmt < 0.35 && mapped.y > pts[10].y - map.faceH * 0.02 && mapped.y < pts[152].y - map.faceH * 0.01) {
+          weight = front * ovalSoft * (1 - smoothstep(0.05, 0.35, hairAmt));
+        }
+
+        if (weight > 0.01) {
+          rgb = [
+            rgb[0] * (1 - weight) + photo[0] * weight,
+            rgb[1] * (1 - weight) + photo[1] * weight,
+            rgb[2] * (1 - weight) + photo[2] * weight,
+          ];
+        }
+      }
+
+      const i = (py * size + px) * 4;
+      out.data[i] = Math.max(0, Math.min(255, rgb[0]));
+      out.data[i + 1] = Math.max(0, Math.min(255, rgb[1]));
+      out.data[i + 2] = Math.max(0, Math.min(255, rgb[2]));
+      out.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = true;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function surfaceZ(geo, x, y) {
+  const pos = geo.attributes.position;
+  let best = 0.2;
+  let bestD = Infinity;
+  for (let i = 0; i < pos.count; i += 2) {
+    if (pos.getZ(i) < 0) continue;
+    const d = (pos.getX(i) - x) ** 2 + (pos.getY(i) - y) ** 2;
+    if (d < bestD) { bestD = d; best = pos.getZ(i); }
+  }
+  return best;
+}
+
 function buildHead(image, face) {
   const pts = meshPoints(face);
-  const imgW = image.naturalWidth || image.width;
-  const imgH = image.naturalHeight || image.height;
+  const pixels = readPixels(image);
   const oval = FACE_OVAL.map((i) => pts[i]);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of oval) {
     minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
     minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
   }
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  const faceW = Math.max(40, maxX - minX);
-  const faceH = Math.max(40, maxY - minY);
-
-  const cheek = [pts[50], pts[280], pts[205], pts[425]].filter(Boolean).map((p) => [p.x, p.y]);
-  const skin = sampleColor(image, cheek, new THREE.Color('#c99578'));
-  const brow = pts[10];
-  const hairPts = [];
-  for (let i = -4; i <= 4; i++) {
-    hairPts.push([brow.x + i * faceW * 0.05, brow.y - faceH * 0.08]);
-    hairPts.push([brow.x + i * faceW * 0.04, brow.y - faceH * 0.14]);
-  }
-  const hair = sampleColor(image, hairPts, skin.clone().offsetHSL(0.02, 0.05, -0.22), true);
-
-  const nose = pts[1];
-  const cheekZ = (pts[234].z + pts[454].z) / 2;
-  // Human mesh z grows away from the camera, so the nose is usually the smaller z.
-  const zSign = nose.z <= cheekZ ? -1 : 1;
-
-  const positions = [];
-  const uvs = [];
-  const indexOf = new Map();
-  const used = new Set();
-
-  const addVert = (p, u, v) => {
-    const key = `${p.x.toFixed(2)},${p.y.toFixed(2)}`;
-    if (indexOf.has(key)) return indexOf.get(key);
-    const id = positions.length / 3;
-    positions.push((p.x - cx) / faceW, -(p.y - cy) / faceW, ((zSign * (p.z - nose.z)) / faceW) * 0.32);
-    uvs.push(u, v);
-    indexOf.set(key, id);
-    return id;
+  const map = {
+    cx: (minX + maxX) / 2,
+    cy: (minY + maxY) / 2,
+    faceW: Math.max(40, maxX - minX),
+    faceH: Math.max(40, maxY - minY),
+    minX, maxX, minY, maxY,
+    halfX: 0.50,
+    halfY: 0.62,
+    faceY: 0.00,
   };
 
-  const faceIds = pts.map((p) => addVert(p, p.x / imgW, 1 - p.y / imgH));
-  const tris = delaunay(pts.map((p) => [p.x, p.y]));
-  const indices = [];
-  const ovalPoly = oval.map((p) => [p.x, p.y]);
-  for (const [a, b, c] of tris) {
-    const mx = (pts[a].x + pts[b].x + pts[c].x) / 3;
-    const my = (pts[a].y + pts[b].y + pts[c].y) / 3;
-    if (!pointInPoly(mx, my, ovalPoly)) continue;
-    let ia = faceIds[a], ib = faceIds[b], ic = faceIds[c];
-    const ax = positions[ia * 3], ay = positions[ia * 3 + 1];
-    const bx = positions[ib * 3], by = positions[ib * 3 + 1];
-    const cx2 = positions[ic * 3], cy2 = positions[ic * 3 + 1];
-    const wind = (bx - ax) * (cy2 - ay) - (by - ay) * (cx2 - ax);
-    if (wind < 0) { const t = ib; ib = ic; ic = t; }
-    indices.push(ia, ib, ic);
-    used.add(a); used.add(b); used.add(c);
-  }
+  const cheekPts = [50, 280, 205, 425, 101, 330, 118, 347].map((i) => [pts[i].x, pts[i].y]);
+  const skin = sampleRegion(pixels, cheekPts, [176, 132, 108], 'avg');
+  const hair = sampleHairColor(pixels, pts, map, skin);
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
+  const noseH = photoToHead(pts[1].x, pts[1].y, map);
+  const mouthH = photoToHead(pts[13].x, pts[13].y, map);
+  const eyeL = photoToHead((pts[33].x + pts[133].x) / 2, (pts[159].y + pts[145].y) / 2, map);
+  const eyeR = photoToHead((pts[362].x + pts[263].x) / 2, (pts[386].y + pts[374].y) / 2, map);
+  const browHeadY = photoToHead(pts[10].x, pts[10].y, map).y;
+  const hairlineY = browHeadY + 0.01;
+  const cheekZ = (pts[234].z + pts[454].z) / 2;
+  const noseDepth = Math.abs(pts[1].z - cheekZ);
+  const relief = {
+    noseX: noseH.x,
+    noseY: noseH.y,
+    mouthX: mouthH.x,
+    mouthY: mouthH.y,
+    eyeLX: eyeL.x,
+    eyeRX: eyeR.x,
+    eyeY: (eyeL.y + eyeR.y) / 2,
+    noseAmt: Math.max(0.14, Math.min(0.24, noseDepth / map.faceW * 0.85)),
+  };
 
-  const tex = new THREE.Texture(image);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
+  const geo = makeHeadGeometry(relief, hairlineY);
+  const tex = bakeHeadTexture(pixels, pts, map, skin, hair, hairlineY);
+  const skinColor = new THREE.Color().setRGB(skin[0] / 255, skin[1] / 255, skin[2] / 255, THREE.SRGBColorSpace);
 
-  const faceMat = new THREE.MeshStandardMaterial({
+  const headMesh = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
     map: tex,
-    roughness: 0.62,
+    roughness: 0.46,
     metalness: 0.0,
-    envMapIntensity: 0.35,
-    emissive: new THREE.Color(0xffffff),
-    emissiveMap: tex,
-    emissiveIntensity: 0.22,
-  });
-  const faceMesh = new THREE.Mesh(geo, faceMat);
-  faceMesh.position.z = 0.012;
-  faceMesh.castShadow = true;
-  faceMesh.receiveShadow = true;
+    sheen: 0.18,
+    sheenRoughness: 0.78,
+    sheenColor: new THREE.Color(0xffe2cc),
+    envMapIntensity: 0.18,
+  }));
+  headMesh.castShadow = true;
+  headMesh.receiveShadow = true;
 
-  geo.computeBoundingBox();
-  const shell = makeShell(geo.boundingBox, skin, hair);
-  const skirt = makeSkirt(oval, pts, cx, cy, faceW, zSign, nose, geo.boundingBox, shell.mesh, skin);
-  const ears = makeEars(geo.boundingBox, skin);
-  const neck = makeNeck(geo.boundingBox, skin);
-  const lids = makeLids(pts, cx, cy, faceW, skin);
-  const mouth = makeMouth(pts, cx, cy, faceW);
+  const ears = makeEars(skinColor, photoToHead(pts[234].x, pts[234].y, map), photoToHead(pts[454].x, pts[454].y, map));
+  const neck = makeNeck(skinColor);
+  const lids = makeLids(pts, map, geo, skinColor);
+  const mouth = makeMouth(mouthH, geo);
 
   const group = new THREE.Group();
-  group.add(shell.mesh, skirt, faceMesh, ears, neck, mouth.mesh, ...lids);
+  group.add(headMesh, ears, neck, mouth.mesh, ...lids);
 
-  const mouthWeights = new Float32Array(positions.length / 3);
-  const mouthCenter = pts[13];
-  for (let i = 0; i < pts.length; i++) {
-    const dx = (pts[i].x - mouthCenter.x) / faceW;
-    const dy = (pts[i].y - mouthCenter.y) / faceW;
+  const positions = geo.attributes.position;
+  const mouthWeights = new Float32Array(positions.count);
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const y = positions.getY(i);
+    const z = positions.getZ(i);
+    if (z < 0.05) continue;
+    const dx = (x - mouthH.x) / 0.22;
+    const dy = (y - mouthH.y) / 0.16;
     const d = Math.hypot(dx, dy);
-    mouthWeights[faceIds[i]] = Math.max(0, 1 - d / 0.28) * (pts[i].y >= mouthCenter.y - faceH * 0.02 ? 1 : 0.25);
+    const lower = y <= mouthH.y + 0.02 ? 1 : 0.28;
+    mouthWeights[i] = Math.max(0, 1 - d) * lower;
   }
 
   return {
     group,
-    faceMesh,
+    faceMesh: headMesh,
     lids,
     mouth: mouth.mesh,
     jaw: mouth.jaw,
-    basePositions: Float32Array.from(positions),
+    basePositions: Float32Array.from(positions.array),
     mouthWeights,
-    skin,
+    skin: skinColor,
   };
 }
 
-function makeShell(faceBox, skin, hair) {
-  const width = Math.max(0.7, faceBox.max.x - faceBox.min.x);
-  const height = Math.max(0.8, faceBox.max.y - faceBox.min.y);
-  const geo = new THREE.SphereGeometry(0.5, 48, 36);
+function makeHair(hair) {
+  const geo = new THREE.SphereGeometry(1, 64, 40, 0, Math.PI * 2, 0, Math.PI * 0.58);
   const pos = geo.attributes.position;
-  const colors = [];
-  const hairColor = hair.clone();
-  hair.offsetHSL(0, 0.02, -0.08);
-  const hairL = hairColor.getHSL({ h: 0, s: 0, l: 0 }).l;
-  const skinL = skin.getHSL({ h: 0, s: 0, l: 0 }).l;
-  if (hairL > skinL - 0.06) hairColor.copy(skin).offsetHSL(0.01, 0.02, -0.18);
+  for (let i = 0; i < pos.count; i++) {
+    let [x, y, z] = sculptHeadPoint(pos.getX(i), pos.getY(i), pos.getZ(i));
+    const front = z > 0.18 && y < 0.42;
+    const scale = front ? 1.01 : 1.045;
+    x *= scale; y = y * scale + 0.01; z *= scale;
+    if (front) y += 0.03;
+    if (z < 0 && y < 0.15) y -= 0.04;
+    pos.setXYZ(i, x, y, z);
+  }
+  const idx = geo.index.array;
+  const next = [];
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+    const x = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
+    const y = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
+    const z = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+    if (z > 0.16 && y < 0.40 && Math.abs(x) < 0.50) continue;
+    next.push(a, b, c);
+  }
+  geo.setIndex(next);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: hair,
+    roughness: 0.9,
+    metalness: 0,
+    envMapIntensity: 0.08,
+  }));
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function makeEarGeometry() {
+  const geo = new THREE.SphereGeometry(1, 28, 22);
+  const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
-    if (z < 0) z *= 0.9;
-    if (y < -0.05) x *= 1 - Math.min(0.22, (-0.05 - y) * 0.28);
-    if (y > 0.15) y *= 1.04;
+    const rim = Math.hypot(y, z);
+    // Helix ridge around the rim, hollow toward the middle.
+    const helix = smoothstep(0.55, 0.92, rim) * (1 - smoothstep(0.92, 1.05, rim));
+    x += helix * 0.22;
+    const bowl = (1 - smoothstep(0.15, 0.62, rim)) * smoothstep(-0.2, 0.55, z);
+    x -= bowl * 0.28;
+    // Lobe is fuller at the bottom.
+    if (y < -0.15) {
+      const t = smoothstep(-0.15, -1, y);
+      z *= 1 - t * 0.12;
+      x *= 1 - t * 0.08;
+    }
     pos.setXYZ(i, x, y, z);
-    const hairHere = y > 0.08 || (z < -0.05 && y > -0.08);
-    const c = hairHere ? hairColor : skin;
-    colors.push(c.r, c.g, c.b);
   }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.7,
-    metalness: 0,
-    envMapIntensity: 0.38,
-  }));
-  mesh.scale.set(width * 1.16, height * 1.24, width * 1.2);
-  const radiusZ = 0.5 * mesh.scale.z;
-  mesh.position.set(
-    (faceBox.min.x + faceBox.max.x) / 2,
-    (faceBox.min.y + faceBox.max.y) / 2 + height * 0.05,
-    faceBox.min.z - radiusZ + 0.02
-  );
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return { mesh };
+  return geo;
 }
 
-function makeSkirt(oval, pts, cx, cy, faceW, zSign, nose, faceBox, skull, skin) {
-  const positions = [];
-  const indices = [];
-  const n = oval.length;
-  for (let i = 0; i < n; i++) {
-    const p = oval[i];
-    const x = (p.x - cx) / faceW;
-    const y = -((p.y - cy) / faceW);
-    const z = ((zSign * (p.z - nose.z)) / faceW) * 0.32 + 0.012;
-    positions.push(x, y, z);
-    positions.push(x * 0.92, y * 0.96, skull.position.z);
-  }
-  for (let i = 0; i < n; i++) {
-    const a = i * 2;
-    const b = a + 1;
-    const c = ((i + 1) % n) * 2;
-    const d = c + 1;
-    indices.push(a, c, b, c, d, b);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+function makeEars(skin, left, right) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshPhysicalMaterial({
     color: skin,
-    roughness: 0.66,
+    roughness: 0.5,
     metalness: 0,
-    side: THREE.DoubleSide,
-    envMapIntensity: 0.35,
-  }));
-  mesh.castShadow = true;
-  return mesh;
-}
-
-function makeEars(faceBox, skin) {
-  const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.64, metalness: 0, envMapIntensity: 0.4 });
-  const midY = (faceBox.min.y + faceBox.max.y) / 2;
-  const midZ = faceBox.min.z - 0.04;
-  for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 18, 14), mat);
-    ear.scale.set(0.42, 1.15, 0.72);
-    ear.position.set(side * (Math.max(Math.abs(faceBox.min.x), Math.abs(faceBox.max.x)) + 0.01), midY + 0.02, midZ);
+    sheen: 0.22,
+    sheenColor: new THREE.Color(0xffd8c4),
+    envMapIntensity: 0.38,
+  });
+  const geo = makeEarGeometry();
+  const place = (side, anchor) => {
+    const ear = new THREE.Mesh(geo, mat);
+    ear.scale.set(0.055, 0.145, 0.078);
+    ear.position.set(side * 0.575, anchor.y - 0.01, -0.03);
+    ear.rotation.y = side * 0.55;
+    ear.rotation.z = side * -0.12;
+    ear.rotation.x = 0.08;
     ear.castShadow = true;
+    ear.receiveShadow = true;
     group.add(ear);
-  }
+  };
+  place(-1, left);
+  place(1, right);
   return group;
 }
 
-function makeNeck(faceBox, skin) {
-  const mat = new THREE.MeshStandardMaterial({ color: skin.clone().offsetHSL(0, 0, -0.04), roughness: 0.66, metalness: 0 });
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.36, 24), mat);
-  neck.position.set(0, faceBox.min.y - 0.16, faceBox.min.z - 0.08);
+function makeNeck(skin) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: skin.clone().offsetHSL(0.005, -0.02, -0.035),
+    roughness: 0.55,
+    metalness: 0,
+    sheen: 0.18,
+    sheenColor: new THREE.Color(0xffd8c4),
+    envMapIntensity: 0.32,
+  });
+  const profile = [
+    new THREE.Vector2(0.001, 0.16),
+    new THREE.Vector2(0.25, 0.14),
+    new THREE.Vector2(0.24, 0.02),
+    new THREE.Vector2(0.25, -0.16),
+    new THREE.Vector2(0.28, -0.34),
+    new THREE.Vector2(0.30, -0.46),
+    new THREE.Vector2(0.001, -0.48),
+  ];
+  const neck = new THREE.Mesh(new THREE.LatheGeometry(profile, 36), mat);
+  neck.position.set(0, -1.02, -0.06);
   neck.castShadow = true;
-  const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.38, 24, 16), mat);
-  shoulder.scale.set(1.45, 0.34, 0.72);
-  shoulder.position.set(0, neck.position.y - 0.2, neck.position.z);
-  shoulder.castShadow = true;
+  neck.receiveShadow = true;
   const group = new THREE.Group();
-  group.add(neck, shoulder);
+  group.add(neck);
   return group;
 }
 
-function makeLids(pts, cx, cy, faceW, skin) {
+function makeLids(pts, map, geo, skin) {
   const lids = [];
-  const mat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.55, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.5, metalness: 0 });
   for (const eye of [LEFT_EYE, RIGHT_EYE]) {
-    let x = 0, y = 0, n = 0;
-    for (const i of eye) { x += pts[i].x; y += pts[i].y; n++; }
-    x /= n; y /= n;
-    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), mat);
-    lid.scale.set(1.15, 0.08, 0.45);
-    lid.position.set((x - cx) / faceW, -((y - cy) / faceW), 0.02);
+    let px = 0, py = 0;
+    for (const i of eye) { px += pts[i].x; py += pts[i].y; }
+    px /= eye.length; py /= eye.length;
+    const h = photoToHead(px, py, map);
+    const z = surfaceZ(geo, h.x, h.y);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.046, 16, 12), mat);
+    lid.scale.set(1.25, 0.08, 0.38);
+    lid.position.set(h.x, h.y, z + 0.01);
     lid.visible = false;
     lid.userData.closed = 0.72;
     lids.push(lid);
@@ -583,16 +909,27 @@ function makeLids(pts, cx, cy, faceW, skin) {
   return lids;
 }
 
-function makeMouth(pts, cx, cy, faceW) {
-  const upper = pts[13];
-  const lower = pts[14];
-  const mat = new THREE.MeshStandardMaterial({ color: '#3a1816', roughness: 0.45, metalness: 0 });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), mat);
-  mesh.scale.set(1.15, 0.02, 0.28);
+function makeMouth(mouthH, geo) {
+  const mat = new THREE.MeshStandardMaterial({ color: '#4a221c', roughness: 0.48, metalness: 0 });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), mat);
+  mesh.scale.set(1.15, 0.02, 0.32);
   mesh.visible = false;
-  mesh.position.set(((upper.x + lower.x) / 2 - cx) / faceW, -(((upper.y + lower.y) / 2 - cy) / faceW), 0.0);
-  const jaw = mesh;
-  return { mesh, jaw };
+  mesh.position.set(mouthH.x, mouthH.y, surfaceZ(geo, mouthH.x, mouthH.y) - 0.01);
+  return { mesh, jaw: mesh };
+}
+
+function distToPoly(x, y, poly) {
+  let best = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const ax = poly[j][0], ay = poly[j][1];
+    const bx = poly[i][0], by = poly[i][1];
+    const dx = bx - ax, dy = by - ay;
+    const len = dx * dx + dy * dy || 1e-9;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len));
+    const px = ax + dx * t, py = ay + dy * t;
+    best = Math.min(best, Math.hypot(x - px, y - py));
+  }
+  return best;
 }
 
 function pointInPoly(x, y, poly) {
@@ -606,49 +943,6 @@ function pointInPoly(x, y, poly) {
   return inside;
 }
 
-function delaunay(points) {
-  const n = points.length;
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const [x, y] of points) {
-    minX = Math.min(minX, x); minY = Math.min(minY, y);
-    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
-  }
-  const dx = maxX - minX, dy = maxY - minY;
-  const d = Math.max(dx, dy) * 10;
-  const mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
-  const verts = points.map((p) => p.slice());
-  verts.push([mx - d, my - d], [mx, my + d], [mx + d, my - d]);
-  let tris = [[n, n + 1, n + 2]];
-
-  const circ = (t, p) => {
-    const a = verts[t[0]], b = verts[t[1]], c = verts[t[2]];
-    const ax = a[0] - p[0], ay = a[1] - p[1];
-    const bx = b[0] - p[0], by = b[1] - p[1];
-    const cx = c[0] - p[0], cy = c[1] - p[1];
-    const det = (ax * ax + ay * ay) * (bx * cy - cx * by) - (bx * bx + by * by) * (ax * cy - cx * ay) + (cx * cx + cy * cy) * (ax * by - bx * ay);
-    const orient = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    return orient > 0 ? det > 0 : det < 0;
-  };
-
-  for (let i = 0; i < n; i++) {
-    const p = verts[i];
-    const bad = [];
-    for (const t of tris) if (circ(t, p)) bad.push(t);
-    const edges = [];
-    for (const t of bad) {
-      for (const e of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) {
-        const key = e[0] < e[1] ? `${e[0]}:${e[1]}` : `${e[1]}:${e[0]}`;
-        const found = edges.find((x) => x.key === key);
-        if (found) found.n++;
-        else edges.push({ key, e, n: 1 });
-      }
-    }
-    tris = tris.filter((t) => !bad.includes(t));
-    for (const edge of edges) if (edge.n === 1) tris.push([edge.e[0], edge.e[1], i]);
-  }
-  return tris.filter((t) => t[0] < n && t[1] < n && t[2] < n);
-}
-
 async function showHead(built) {
   ensureRenderer();
   if (state.root) {
@@ -660,15 +954,38 @@ async function showHead(built) {
   state.scene.add(state.root);
   state.lids = built.lids;
   state.mouth = built.mouth;
+  state.mouth.visible = false;
+  state.mouthOpen = 0;
+  state.mouthTarget = 0;
   state.jaw = built.jaw;
   state.basePositions = built.basePositions;
   state.mouthWeights = built.mouthWeights;
   state.faceMesh = built.faceMesh;
-  state.controls.target.set(0, -0.05, 0);
-  setView('front');
+  state.viewName = 'front';
   resize();
-  requestAnimationFrame(resize);
+  frameHead();
+  setView('front');
+  requestAnimationFrame(() => { resize(); frameHead(); setView(state.viewName || 'front'); });
   if (!state.raf) loop();
+}
+
+function frameHead() {
+  if (!state.head || !state.camera || !state.controls) return;
+  const box = new THREE.Box3().setFromObject(state.head);
+  const size = box.getSize(new THREE.Vector3());
+  box.getCenter(state.frameTarget);
+  const aspect = Math.max(0.4, state.camera.aspect || 1);
+  const vFov = THREE.MathUtils.degToRad(state.camera.fov);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+  const pad = aspect < 0.85 ? 1.72 : 1.42;
+  const distY = (size.y * pad) / (2 * Math.tan(vFov / 2));
+  const distX = (size.x * pad) / (2 * Math.tan(hFov / 2));
+  state.frameDist = Math.max(distY, distX);
+  // Sit the head in the open area above the chat dock.
+  state.frameTarget.y -= size.y * (aspect < 0.85 ? 0.10 : 0.03);
+  state.controls.minDistance = state.frameDist * 0.68;
+  state.controls.maxDistance = state.frameDist * 1.65;
+  state.controls.target.copy(state.frameTarget);
 }
 
 function ensureRenderer() {
@@ -682,7 +999,7 @@ function ensureRenderer() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   state.renderer = renderer;
@@ -697,9 +1014,9 @@ function ensureRenderer() {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  const hemi = new THREE.HemisphereLight(0xfff1dd, 0x2a211c, 0.55);
+  const hemi = new THREE.HemisphereLight(0xfff1dd, 0x2a211c, 0.32);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff4e8, 1.05);
+  const key = new THREE.DirectionalLight(0xfff4e8, 0.48);
   key.position.set(1.4, 2.2, 2.4);
   key.castShadow = true;
   key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
@@ -707,28 +1024,33 @@ function ensureRenderer() {
   key.shadow.camera.far = 8;
   key.shadow.bias = -0.0008;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xb9c7ff, 0.35);
+  const fill = new THREE.DirectionalLight(0xffe2cc, 0.32);
   fill.position.set(-2.2, 0.6, 1.2);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xffd2a8, 0.55);
+  const rim = new THREE.DirectionalLight(0xffd2a8, 0.7);
   rim.position.set(-0.4, 1.2, -2.2);
   scene.add(rim);
+  const backFill = new THREE.DirectionalLight(0xf0e2d4, 0.45);
+  backFill.position.set(0.3, 0.8, -2.4);
+  scene.add(backFill);
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(1.6, 48),
     new THREE.ShadowMaterial({ opacity: 0.28 })
   );
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -1.05;
+  ground.position.y = -1.58;
   ground.receiveShadow = true;
   scene.add(ground);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
+  controls.rotateSpeed = 0.72;
   controls.enablePan = false;
   controls.minDistance = 1.4;
-  controls.maxDistance = 3.6;
+  controls.maxDistance = 4.2;
+  controls.addEventListener('start', () => { state.viewName = null; });
   controls.minPolarAngle = 0.7;
   controls.maxPolarAngle = 2.3;
   controls.target.set(0, -0.05, 0);
@@ -746,15 +1068,22 @@ function resize() {
   state.renderer.setSize(w, h, false);
   state.camera.aspect = w / Math.max(1, h);
   state.camera.updateProjectionMatrix();
+  if (state.head && state.step === 'meet') {
+    const view = state.viewName;
+    frameHead();
+    if (view) setView(view);
+  }
 }
 
 function setView(name) {
   if (!state.camera || !state.controls) return;
-  const dist = 3.05;
-  if (name === 'side') state.camera.position.set(dist, 0.02, 0);
-  else if (name === 'back') state.camera.position.set(0, 0.08, -dist);
-  else state.camera.position.set(0, 0.02, dist);
-  state.controls.target.set(0, -0.05, 0);
+  state.viewName = name;
+  const dist = state.frameDist || 2.6;
+  const t = state.frameTarget;
+  if (name === 'side') state.camera.position.set(t.x + dist, t.y + 0.02, t.z);
+  else if (name === 'back') state.camera.position.set(t.x, t.y + 0.04, t.z - dist);
+  else state.camera.position.set(t.x, t.y + 0.02, t.z + dist);
+  state.controls.target.copy(t);
   state.controls.update();
 }
 
@@ -764,9 +1093,14 @@ function loop() {
   const dt = Math.min(0.05, state.clock.getDelta());
   const t = state.clock.elapsedTime;
   if (state.root) {
-    state.root.position.y = Math.sin(t * 1.15) * 0.035;
-    state.root.rotation.y = Math.sin(t * 0.45) * 0.08;
-    state.root.rotation.x = Math.sin(t * 0.7) * 0.025;
+    if (state.holdStill) {
+      state.root.position.y = 0;
+      state.root.rotation.set(0, 0, 0);
+    } else {
+      state.root.position.y = Math.sin(t * 1.15) * 0.035;
+      state.root.rotation.y = Math.sin(t * 0.45) * 0.08;
+      state.root.rotation.x = Math.sin(t * 0.7) * 0.025;
+    }
   }
   state.nextBlink -= dt;
   if (state.nextBlink <= 0) {
@@ -828,7 +1162,10 @@ function pulseMouth(text) {
     if (!state.speaking) { state.mouthTarget = 0; return; }
     const u = (performance.now() - started) / dur;
     const wave = Math.abs(Math.sin(u * Math.PI * Math.max(4, text.split(/\s+/).length * 1.6)));
-    state.mouthTarget = 0.15 + wave * 0.75;
+    const letter = (text[Math.min(text.length - 1, Math.floor(u * text.length))] || 'a').toLowerCase();
+    const closed = 'mbp'.includes(letter);
+    const wide = 'ei'.includes(letter);
+    state.mouthTarget = closed ? 0.04 : (wide ? 0.28 + wave * 0.25 : 0.18 + wave * 0.72);
     if (u < 1.15) requestAnimationFrame(tick);
     else state.mouthTarget = 0;
   };
@@ -924,5 +1261,6 @@ window.LumakiHead = {
   close: closeFlow,
   setView,
   processBlob,
+  hold(on) { state.holdStill = !!on; },
   state,
 };
