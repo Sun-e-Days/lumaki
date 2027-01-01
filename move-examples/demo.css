@@ -1,7 +1,0 @@
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#0a0910;color:#f1ece4;font:16px/1.4 system-ui,sans-serif}
-body{padding:16px}
-a.back{color:#ffc98f}
-h1{margin:10px 0 6px;font-size:24px}
-p{margin:0 0 12px;color:#bdb7ad}
-#stage{display:block;width:min(420px,100%);height:min(72vh,560px);margin:0 auto;background:#070605;border:1px solid #2b2a28;border-radius:24px}
