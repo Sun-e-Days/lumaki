@@ -30,8 +30,9 @@
     const octx = off.getContext('2d');
     octx.drawImage(img, 0, 0, ow, oh);
     const data = octx.getImageData(0, 0, ow, oh).data;
-    for (let y = 0; y < oh; y += 2) {
-      for (let x = 0; x < ow; x += 2) {
+    const step = (move === 'depth-ripple' || move === 'cascade') ? 1 : 2;
+    for (let y = 0; y < oh; y += step) {
+      for (let x = 0; x < ow; x += step) {
         const i = (y * ow + x) * 4;
         const r = data[i];
         const g = data[i + 1];
@@ -62,6 +63,7 @@
     let x = p.hx;
     let y = p.hy;
     let z = p.hz;
+    p.glow = 1;
     const u = p.hx / 150;
     const v = p.hy / 190;
 
@@ -79,11 +81,14 @@
       z = p.hz + local * Math.sin(ang);
       y += Math.sin(ang) * 8;
     } else if (move === 'depth-ripple') {
-      const d = Math.hypot(u, v);
-      const wave = Math.sin(d * 9 - t * 3.2);
-      z += wave * 70;
-      x += u * wave * 18;
-      y += v * wave * 18;
+      const d = Math.hypot(u * 0.92, v);
+      const hold = Math.max(0, 1 - d * 0.42);
+      const wave = Math.sin(d * 8.5 - t * 2.1);
+      const crest = wave * hold;
+      z += crest * 36;
+      x += u * crest * 4;
+      y += v * crest * 4;
+      p.glow = 0.86 + Math.max(0, crest) * 0.22;
     } else if (move === 'orbit-drift') {
       const lift = (Math.sin(t * 1.2 + p.seed * 0.07) * 0.5 + 0.5);
       const ang = t * 1.6 + p.seed * 0.2;
@@ -97,12 +102,20 @@
       z += side * open * 90;
       y += Math.sin(t + p.seed) * 10 * open;
     } else if (move === 'cascade') {
-      const col = Math.floor((u + 1) * 6);
-      const local = (t * 0.7 + col * 0.18) % 1;
-      const drop = local < 0.55 ? local / 0.55 : 1 - (local - 0.55) / 0.45;
-      y += drop * 120;
-      z -= drop * 50;
-      x += Math.sin(t * 2 + col) * 8;
+      const col = Math.floor((u + 1) * 7);
+      const cycle = (t * 0.28) % 1;
+      const delay = col * 0.045;
+      let drop = 0;
+      if (cycle > delay && cycle < 0.72) {
+        const local = (cycle - delay) / (0.72 - delay);
+        if (local < 0.32) drop = Math.pow(local / 0.32, 1.35);
+        else if (local < 0.58) drop = 1;
+        else drop = 1 - Math.pow((local - 0.58) / 0.42, 0.8);
+      }
+      y += drop * 64;
+      z -= drop * 22;
+      x += Math.sin(col * 1.4) * drop * 3;
+      p.glow = 1 - drop * 0.06;
     }
     return { x, y, z };
   }
@@ -118,8 +131,9 @@
       return { p, q, pr };
     }).sort((a, b) => a.q.z - b.q.z);
     for (const item of drawn) {
-      const size = Math.max(1.6, 3.4 * item.pr.s);
-      ctx.fillStyle = `rgb(${item.p.r},${item.p.g},${item.p.b})`;
+      const glow = item.p.glow || 1;
+      const size = Math.max(1.3, (move === 'depth-ripple' || move === 'cascade' ? 2.5 : 3.4) * item.pr.s * glow);
+      ctx.fillStyle = `rgb(${Math.min(255, item.p.r * glow)},${Math.min(255, item.p.g * glow)},${Math.min(255, item.p.b * glow)})`;
       ctx.beginPath();
       ctx.arc(item.pr.x, item.pr.y, size, 0, Math.PI * 2);
       ctx.fill();
