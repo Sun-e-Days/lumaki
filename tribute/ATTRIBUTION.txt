@@ -1,0 +1,29 @@
+Tribute Flight — texture and footage credits
+
+Earth day and night maps (8192×4096)
+Solar System Scope, https://www.solarsystemscope.com/textures/
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Based on NASA imagery. Colors were adjusted by the publisher.
+Files were downloaded from Wikimedia Commons.
+
+Earth clouds (8192×4096)
+Solar System Scope, https://www.solarsystemscope.com/textures/
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+Based on NASA imagery.
+
+Earth specular map
+three.js examples, https://threejs.org/
+MIT License
+
+Earth topology
+three-globe example imagery, derived from public elevation data.
+
+Flight plate, memorial bench, and dove
+Extracted from the source tribute film supplied for this recreation,
+so the coastal, ocean, canyon, and mountain flight keeps the original
+camera path, bird formation, and timing.
+
+Three.js
+https://threejs.org/
+MIT License
