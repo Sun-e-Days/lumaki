@@ -51,6 +51,9 @@ body:not(.open) #body{transform:translateY(40px);opacity:0;visibility:hidden;poi
 #add,#thumbs button{width:68px;height:68px;border-radius:14px;padding:0;flex:none}#add{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;gap:1px;line-height:1.1}#add b{font-size:26px;font-weight:400;line-height:1}#thumbs button{background-size:cover;background-position:center}#thumbs button.on{border-color:#ffbd7a;box-shadow:0 0 0 2px #ffbd7a}
 #pieces button{width:82px;height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0;border-radius:14px;font-size:13px}#pieces svg{width:26px;height:26px;fill:currentColor}#pieces button[aria-pressed=true]{background:#e8a566;color:#140c05;border-color:#e8a566}@media(min-width:480px){#pieces button{flex:1}}
 .chips button{width:auto;min-height:40px;padding:0 15px;border-radius:20px;white-space:nowrap;font-size:14px}.chips button[aria-pressed=true]{background:#3b2c1c;border-color:#e8a566;color:#ffd3a4}
+/* How they move: show every move, A to Z, instead of a hidden sideways row */
+#moves.strip{display:flex;flex-wrap:wrap;overflow:visible;gap:8px;margin:0;padding:2px 0 4px}
+#moves.chips button{min-height:44px;font-size:15px;padding:0 14px}
 #looks button,#letterlooks button{width:46px;height:46px;border-radius:50%;padding:0;color:#fff;font-weight:700;font-size:20px;text-shadow:0 0 3px #000;border:2px solid #0f0e0d;box-shadow:0 0 0 1px #3a3835}#looks button.on,#letterlooks button.on{box-shadow:0 0 0 2.5px #ffbd7a}#lname,#lname2{color:#f3efe8}
 .big{display:flex;gap:10px}.big button{flex:1;min-height:52px;border-radius:14px;padding:6px 8px;font-size:14px}
 .sub{display:flex;justify-content:space-between;margin:12px 0 6px;color:#aaa59d;font-size:14px}.sub.first{margin-top:0}
@@ -295,4 +298,5 @@ const _fetch=window.fetch;window.fetch=async(u,o)=>{const s=String(u&&u.url||u),
 </script>
 <script src="human.js"></script><script src="words.js"></script>
 <script src="lumaki.js?v=29be970b"></script>
+<script src="moves-ui.js"></script>
 </body></html>
