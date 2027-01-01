@@ -1,3 +1,5 @@
+import { createTextureLibrary, scaleBoxUVs, scaleCylinderUVs } from './textures.js';
+
 function quatFromEuler(THREE, x, y, z) {
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'XYZ'));
   return { x: q.x, y: q.y, z: q.z, w: q.w };
@@ -13,7 +15,7 @@ export function marbleRadiusFor(count) {
 
 export function buildTrack({ THREE, RAPIER, world, scene }) {
   const movers = [];
-  const materials = makeMaterials(THREE);
+  const materials = makeMaterials(THREE, Boolean(scene));
   const finishZ = 176;
   let gateBody = null;
   const physics = Boolean(RAPIER && world);
@@ -38,7 +40,9 @@ export function buildTrack({ THREE, RAPIER, world, scene }) {
       );
     }
     if (scene && THREE && material) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2), material);
+      const geometry = new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2);
+      scaleBoxUVs(geometry, hx, hy, hz);
+      const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(x, y, z);
       mesh.rotation.set(rx, ry, rz);
       mesh.castShadow = true;
@@ -66,10 +70,9 @@ export function buildTrack({ THREE, RAPIER, world, scene }) {
       );
     }
     if (scene && THREE && material) {
-      const mesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(radius, radius, halfHeight * 2, 22),
-        material
-      );
+      const geometry = new THREE.CylinderGeometry(radius, radius, halfHeight * 2, 22);
+      scaleCylinderUVs(geometry, radius, halfHeight * 2);
+      const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(x, y, z);
       mesh.rotation.set(rx, ry, rz);
       mesh.castShadow = true;
@@ -91,7 +94,9 @@ export function buildTrack({ THREE, RAPIER, world, scene }) {
       );
     }
     if (scene && THREE && material) {
-      mesh = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2), material);
+      const geometry = new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2);
+      scaleBoxUVs(geometry, hx, hy, hz);
+      mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(x, y, z);
       mesh.castShadow = true;
       scene.add(mesh);
@@ -321,11 +326,17 @@ export function buildTrack({ THREE, RAPIER, world, scene }) {
     line.position.set(0, 2.34, 174.1);
     scene.add(line);
 
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(240, 48), materials.ground);
+    const floorGeo = new THREE.CircleGeometry(240, 64);
+    const floorUv = floorGeo.attributes.uv;
+    for (let i = 0; i < floorUv.count; i += 1) {
+      floorUv.setXY(i, floorUv.getX(i) * 48, floorUv.getY(i) * 48);
+    }
+    const floor = new THREE.Mesh(floorGeo, materials.ground);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, -7.5, 80);
     floor.receiveShadow = true;
     scene.add(floor);
+    addTerrain(THREE, scene, materials);
 
     scene.add(new THREE.HemisphereLight(0xffe2b8, 0x3a2a1c, 0.85));
     const sun = new THREE.DirectionalLight(0xffd7a1, 1.55);
@@ -358,70 +369,133 @@ export function buildTrack({ THREE, RAPIER, world, scene }) {
   };
 }
 
+function texturedMesh(THREE, geometry, material, x, y, z) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 function addScenery(THREE, scene, materials) {
   for (let i = 0; i < 18; i += 1) {
     const z = -4 + i * 10.4;
     const y = 34 - i * 1.7;
     [-1, 1].forEach((side) => {
-      const stand = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.4, 8.6), materials.stone);
-      stand.position.set(side * 16.5, y + 1.2, z);
-      stand.receiveShadow = true;
-      scene.add(stand);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.7, 8.6), materials.bronze);
-      rail.position.set(side * 13.8, y + 2.8, z);
-      scene.add(rail);
-      const banner = new THREE.Mesh(
-        new THREE.BoxGeometry(0.08, 2.2, 1.3),
-        i % 3 === 0 ? materials.banner : i % 3 === 1 ? materials.candyB : materials.moss
-      );
-      banner.position.set(side * 13.6, y + 4.1, z);
-      scene.add(banner);
+      for (let step = 0; step < 3; step += 1) {
+        const geo = new THREE.BoxGeometry(1.7, 1.15, 8.6);
+        scaleBoxUVs(geo, 0.85, 0.575, 4.3);
+        const stand = texturedMesh(
+          THREE,
+          geo,
+          materials.stone,
+          side * (14.6 + step * 1.7),
+          y + 0.4 + step * 1.05,
+          z
+        );
+        scene.add(stand);
+      }
+      const railGeo = new THREE.BoxGeometry(0.28, 0.7, 8.6);
+      scaleBoxUVs(railGeo, 0.14, 0.35, 4.3);
+      scene.add(texturedMesh(THREE, railGeo, materials.bronze, side * 13.8, y + 2.8, z));
+      const bannerGeo = new THREE.BoxGeometry(0.08, 2.4, 1.35);
+      scaleBoxUVs(bannerGeo, 0.04, 1.2, 0.67, 0.8);
+      const bannerMat = i % 3 === 0 ? materials.banner : i % 3 === 1 ? materials.bannerB : materials.bannerC;
+      scene.add(texturedMesh(THREE, bannerGeo, bannerMat, side * 13.6, y + 4.3, z));
+      const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.8, 8);
+      scaleCylinderUVs(poleGeo, 0.06, 2.8);
+      scene.add(texturedMesh(THREE, poleGeo, materials.bronze, side * 13.6, y + 4.2, z));
     });
   }
 
   for (let i = 0; i < 10; i += 1) {
     const z = 8 + i * 16;
+    const y = 30 - i * 2.6;
     [-1, 1].forEach((side) => {
-      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 6.2, 10), materials.stone);
-      column.position.set(side * 12.4, 30 - i * 2.6, z);
-      column.castShadow = true;
-      scene.add(column);
+      const shaft = new THREE.CylinderGeometry(0.38, 0.46, 6.2, 16);
+      scaleCylinderUVs(shaft, 0.42, 6.2);
+      scene.add(texturedMesh(THREE, shaft, materials.stone, side * 12.4, y, z));
+      const cap = new THREE.BoxGeometry(1.15, 0.28, 1.15);
+      scaleBoxUVs(cap, 0.57, 0.14, 0.57);
+      scene.add(texturedMesh(THREE, cap, materials.stone, side * 12.4, y + 3.2, z));
+      const base = new THREE.BoxGeometry(1.25, 0.32, 1.25);
+      scaleBoxUVs(base, 0.62, 0.16, 0.62);
+      scene.add(texturedMesh(THREE, base, materials.stone, side * 12.4, y - 3.15, z));
     });
+    if (i % 2 === 0) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(6.4, 0.32, 10, 28, Math.PI), materials.bronze);
+      arch.position.set(0, y + 1.4, z);
+      arch.rotation.y = Math.PI / 2;
+      scene.add(arch);
+    }
   }
 
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.28, 10, 28, Math.PI), materials.bronze);
-  arch.position.set(0, 4.4, 174.2);
-  arch.rotation.y = Math.PI / 2;
-  scene.add(arch);
+  const finishArch = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.34, 12, 32, Math.PI), materials.bronze);
+  finishArch.position.set(0, 4.4, 174.2);
+  finishArch.rotation.y = Math.PI / 2;
+  scene.add(finishArch);
 }
 
-function makeMaterials(THREE) {
+function addTerrain(THREE, scene, materials) {
+  for (let i = 0; i < 28; i += 1) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = -10 + (i * 13) % 190;
+    const x = side * (22 + (i % 5) * 3.4);
+    const trunk = new THREE.CylinderGeometry(0.18, 0.28, 2.4, 8);
+    scaleCylinderUVs(trunk, 0.22, 2.4);
+    scene.add(texturedMesh(THREE, trunk, materials.woodDark, x, -6.2, z));
+    const crown = new THREE.ConeGeometry(1.3 + (i % 3) * 0.25, 4.2, 8);
+    scene.add(texturedMesh(THREE, crown, materials.moss, x, -3.2, z));
+  }
+  for (let i = 0; i < 16; i += 1) {
+    const rock = new THREE.DodecahedronGeometry(0.7 + (i % 4) * 0.25, 0);
+    const side = i % 2 === 0 ? -1 : 1;
+    scene.add(texturedMesh(
+      THREE,
+      rock,
+      materials.ruin,
+      side * (18 + (i % 3) * 2),
+      -7.1,
+      12 + i * 10
+    ));
+  }
+}
+
+function makeMaterials(THREE, textured = false) {
   if (!THREE) {
     return {
       stone: null, sand: null, bronze: null, wood: null, woodDark: null,
       frosting: null, peppermint: null, candyA: null, candyB: null, candyC: null,
       moss: null, ruin: null, water: null, gate: null, finish: null,
-      banner: null, ground: null
+      banner: null, bannerB: null, bannerC: null, ground: null
     };
   }
-  const pbr = (params) => new THREE.MeshStandardMaterial(params);
+  const lib = textured ? createTextureLibrary(THREE) : null;
+  const pbr = (params, maps) => new THREE.MeshStandardMaterial({
+    ...params,
+    ...(maps || {})
+  });
   return {
-    stone: pbr({ color: 0xb7a48a, metalness: 0.08, roughness: 0.78 }),
-    sand: pbr({ color: 0xcbb892, metalness: 0.04, roughness: 0.86 }),
-    bronze: pbr({ color: 0xb08d57, metalness: 0.88, roughness: 0.28 }),
-    wood: pbr({ color: 0xb07a45, metalness: 0.04, roughness: 0.62 }),
-    woodDark: pbr({ color: 0x6f4728, metalness: 0.05, roughness: 0.58 }),
-    frosting: pbr({ color: 0xf3c1d4, metalness: 0.08, roughness: 0.28 }),
-    peppermint: pbr({ color: 0xf4efe8, metalness: 0.12, roughness: 0.24 }),
-    candyA: pbr({ color: 0xff7aa2, metalness: 0.1, roughness: 0.22 }),
-    candyB: pbr({ color: 0x7ad7ff, metalness: 0.1, roughness: 0.22 }),
-    candyC: pbr({ color: 0xffd36a, metalness: 0.12, roughness: 0.2 }),
-    moss: pbr({ color: 0x6d7d55, metalness: 0.05, roughness: 0.8 }),
-    ruin: pbr({ color: 0x8d8474, metalness: 0.12, roughness: 0.7 }),
-    water: pbr({ color: 0x6eb7c9, metalness: 0.18, roughness: 0.12, transparent: true, opacity: 0.72 }),
-    gate: pbr({ color: 0xc9a15b, metalness: 0.8, roughness: 0.3 }),
-    finish: pbr({ color: 0xf4efe4, metalness: 0.15, roughness: 0.4 }),
-    banner: pbr({ color: 0x8d2f2a, metalness: 0.05, roughness: 0.7 }),
-    ground: pbr({ color: 0x2a241c, metalness: 0.08, roughness: 0.92 })
+    stone: pbr({ color: 0xffffff, metalness: 0.06, roughness: 1 }, lib?.stone),
+    sand: pbr({ color: 0xffffff, metalness: 0.03, roughness: 1 }, lib?.sand),
+    bronze: pbr({ color: 0xffffff, metalness: 0.86, roughness: 1 }, lib?.bronze),
+    wood: pbr({ color: 0xffffff, metalness: 0.03, roughness: 1 }, lib?.wood),
+    woodDark: pbr({ color: 0xffffff, metalness: 0.04, roughness: 1 }, lib?.woodDark),
+    frosting: pbr({ color: 0xffffff, metalness: 0.06, roughness: 1 }, lib?.frosting),
+    peppermint: pbr({ color: 0xf7f1ea, metalness: 0.1, roughness: 0.28 }),
+    candyA: pbr({ color: 0xffffff, metalness: 0.08, roughness: 1 }, lib?.candyA),
+    candyB: pbr({ color: 0xffffff, metalness: 0.08, roughness: 1 }, lib?.candyB),
+    candyC: pbr({ color: 0xffffff, metalness: 0.08, roughness: 1 }, lib?.candyC),
+    moss: pbr({ color: 0xffffff, metalness: 0.04, roughness: 1 }, lib?.moss),
+    ruin: pbr({ color: 0xffffff, metalness: 0.08, roughness: 1 }, lib?.stone),
+    water: pbr({
+      color: 0xffffff, metalness: 0.12, roughness: 1, transparent: true, opacity: 0.78
+    }, lib?.water),
+    gate: pbr({ color: 0xffffff, metalness: 0.82, roughness: 1 }, lib?.bronze),
+    finish: pbr({ color: 0xf4efe4, metalness: 0.12, roughness: 0.45 }),
+    banner: pbr({ color: 0xffffff, metalness: 0.04, roughness: 1 }, lib?.bannerA),
+    bannerB: pbr({ color: 0xffffff, metalness: 0.04, roughness: 1 }, lib?.bannerB),
+    bannerC: pbr({ color: 0xffffff, metalness: 0.04, roughness: 1 }, lib?.bannerC),
+    ground: pbr({ color: 0xffffff, metalness: 0.04, roughness: 1 }, lib?.ground)
   };
 }

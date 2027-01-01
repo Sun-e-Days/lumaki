@@ -32,7 +32,7 @@ scene.background = new THREE.Color(0xc9a36a);
 scene.fog = new THREE.Fog(0xc9a36a, 55, 190);
 
 const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 400);
-camera.position.set(0, 52, -22);
+camera.position.set(0, 46, -3);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -161,7 +161,7 @@ async function startRace() {
   startBtn.disabled = true;
   document.body.classList.add('racing');
   document.querySelector('#panel').classList.add('closed');
-  camera.position.set(0, 52, -22);
+  camera.position.set(0, 46, -3);
 }
 
 function showWinner() {
@@ -179,10 +179,10 @@ function updateCamera(dt) {
   const focus = racingView ? race.packFocus() : { x: 0, y: 36.4, z: 2 };
   const desired = racingView
     ? new THREE.Vector3(focus.x + 7.5, focus.y + 11.5, focus.z - 13)
-    : new THREE.Vector3(0, 50, -18);
+    : new THREE.Vector3(0, 44, -2);
   const look = racingView
     ? new THREE.Vector3(focus.x, focus.y + 0.4, focus.z + 7)
-    : new THREE.Vector3(0, 34.5, 10);
+    : new THREE.Vector3(0, 32, 22);
   camera.position.lerp(desired, 1 - Math.exp(-Math.max(dt, 0.016) * 2.8));
   camera.lookAt(look);
 }
@@ -260,7 +260,7 @@ resetBtn.addEventListener('click', () => {
   document.body.classList.remove('racing');
   document.querySelector('#panel').classList.remove('closed');
   refreshRoster();
-  camera.position.set(0, 52, -22);
+  camera.position.set(0, 46, -3);
 });
 document.querySelector('#again').addEventListener('click', startRace);
 materialEl.addEventListener('change', () => {
