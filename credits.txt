@@ -2,7 +2,6 @@ LUMAKI - CREDITS AND LICENSES
 Lumaki uses these parts made by other people. Thank you.
 
 MIT License:
-- three.js, Copyright (c) 2010-2025 three.js authors
 - Human and Human models, Copyright (c) Vladimir Mandic
 - HeadAudio, Copyright (c) Mika Suominen
 - lip-sync-engine, Copyright (c) Santiago Forero
