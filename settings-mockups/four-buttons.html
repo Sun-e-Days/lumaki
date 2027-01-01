@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3. Four big buttons — Lumaki settings</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#0a0910;color:#f1ece4;font:16px/1.4 system-ui,sans-serif}
+.wrap{max-width:420px;margin:0 auto;padding:16px}
+a.back{color:#ffc98f}
+h1{font-size:22px;margin:10px 0 6px}
+.note{color:#bdb7ad;margin:0 0 14px}
+.phone{height:720px;border:1px solid #2b2a28;border-radius:28px;overflow:hidden;position:relative;background:#070605}
+.face{position:absolute;inset:0;background:radial-gradient(circle at 50% 38%,#3a2a22 0 18%,transparent 19%),radial-gradient(circle at 50% 42%,#5a4034 0 28%,#1a1410 52%,#070605 78%)}
+.top{position:absolute;top:12px;left:12px}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #3a3440;background:rgba(15,14,13,.86);color:#f1ece4}
+.sheet{position:absolute;left:0;right:0;bottom:0;padding:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.big{min-height:72px;border:0;border-radius:16px;background:#1b181f;color:#f1ece4;font:600 16px system-ui}
+.big.share{background:#ffc98f;color:#1a1208}
+.panel{background:rgba(15,14,13,.96);border-top:1px solid #2b2a28}
+.row{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;margin-top:8px;padding:8px 14px;border-radius:14px;border:1px solid #3a3835;background:#1b1a19;color:#f1ece4;text-align:left}
+.row small{display:block;color:#aaa59d;font-weight:400}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">Back to the list</a>
+  <h1>3. Four big buttons</h1>
+  <p class="note">Picture, Look, Talk, and Share stay on screen. Extra controls sit one tap deeper.</p>
+  <div class="phone">
+    <div class="face"></div>
+    <div id="home">
+      <div class="top"><button class="chip">Pause</button></div>
+      <div class="sheet grid">
+        <button class="big" data-go="Picture">Picture</button>
+        <button class="big" data-go="Look">Look</button>
+        <button class="big" data-go="Talk">Talk</button>
+        <button class="big share" data-go="Share">Share</button>
+      </div>
+    </div>
+    <div id="detail" class="sheet panel hidden">
+      <button class="chip" id="backhome">Back</button>
+      <h2 id="title" style="margin:12px 0 4px"></h2>
+      <button class="row" id="main"></button>
+      <button class="row"><span>More<small>Only if you need extra controls</small></span><span>›</span></button>
+    </div>
+  </div>
+</div>
+<script>
+const home = document.getElementById('home');
+const detail = document.getElementById('detail');
+const mains = {Picture:'Add a photo', Look:'Pick a style', Talk:'Start talking', Share:'Share this picture'};
+document.querySelectorAll('[data-go]').forEach((btn) => {
+  btn.onclick = () => {
+    document.getElementById('title').textContent = btn.dataset.go;
+    document.getElementById('main').textContent = mains[btn.dataset.go];
+    home.classList.add('hidden');
+    detail.classList.remove('hidden');
+  };
+});
+document.getElementById('backhome').onclick = () => {
+  detail.classList.add('hidden');
+  home.classList.remove('hidden');
+};
+</script>
+</body>
+</html>
