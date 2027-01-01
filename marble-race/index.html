@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Colosseum Derby</title>
+    <meta
+      name="description"
+      content="Turn Discord names into PBR marbles and race them down the Colosseum Derby course. The winner is unknown until the finish."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Outfit:wght@400;600;800&family=IBM+Plex+Mono:wght@500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+
+    <header class="hud">
+      <div class="brand">
+        <p class="eyebrow">Marble Race Series</p>
+        <h1>Colosseum Derby</h1>
+      </div>
+      <div class="clock-chip">
+        <span>Clock</span>
+        <strong id="stat-clock">0.0s</strong>
+      </div>
+    </header>
+    <span id="stat-phase" hidden>Ready</span>
+    <span id="stat-count" hidden>0</span>
+    <span id="stat-leader" hidden>—</span>
+
+    <div class="countdown" id="countdown" hidden>
+      <p class="eyebrow">Starting gate</p>
+      <strong id="countdown-value">3</strong>
+    </div>
+
+    <aside class="panel" id="panel">
+      <button class="panel-toggle" id="panel-toggle" type="button">Roster</button>
+      <div class="panel-body">
+        <p class="lede">Paste Discord names, then start the race. The winner is the first marble across the line.</p>
+
+        <label for="names">Names from Discord</label>
+        <textarea
+          id="names"
+          rows="6"
+          maxlength="160000"
+          placeholder="One name per line, or paste a copied member list"
+        ></textarea>
+        <div class="row">
+          <button type="button" id="load-sample">Load sample</button>
+          <button type="button" id="clear-names">Clear</button>
+        </div>
+        <p class="hint" id="roster-hint">0 marbles ready. Limit 4000.</p>
+
+        <label for="material">Marble material</label>
+        <select id="material">
+          <option value="candy">PBR candy glass</option>
+          <option value="chrome">PBR chrome</option>
+          <option value="crystal">PBR crystal</option>
+        </select>
+
+        <div class="row actions">
+          <button type="button" class="primary" id="start" disabled>Start race</button>
+          <button type="button" id="reset" disabled>Reset</button>
+        </div>
+        <p class="hint" id="start-hint">Load at least one name to unlock Start race.</p>
+
+        <label for="guild">Import a Discord server</label>
+        <div class="row">
+          <input id="guild" inputmode="numeric" placeholder="Server ID" maxlength="25" />
+          <button type="button" id="import-discord">Import</button>
+        </div>
+        <p class="hint" id="discord-hint">
+          Paste names anytime. Live import needs a bot token on the server.
+        </p>
+      </div>
+    </aside>
+
+    <ol class="board" id="board" hidden></ol>
+    <button class="race-reset" id="race-reset" type="button" hidden>Reset</button>
+
+    <div class="winner" id="winner" hidden>
+      <p class="eyebrow">Race results</p>
+      <h2 id="winner-name">Winner</h2>
+      <p id="winner-meta"></p>
+      <dl class="result-details">
+        <div><dt>Course</dt><dd id="result-course">Colosseum Derby</dd></div>
+        <div><dt>Material</dt><dd id="result-material">Candy glass</dd></div>
+        <div><dt>Roster</dt><dd id="result-roster">0</dd></div>
+        <div><dt>Finished</dt><dd id="result-finished">0</dd></div>
+      </dl>
+      <ol class="result-list" id="result-list"></ol>
+      <div class="row">
+        <button type="button" class="primary" id="again">Race again</button>
+        <button type="button" id="winner-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="labels" id="labels"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
