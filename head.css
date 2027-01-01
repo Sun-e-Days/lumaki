@@ -12,7 +12,7 @@ body.lh-open #talkbar,body.lh-open #h3d,body.lh-open #trygo,body.lh-open #pauseg
 
 #lh{
   position:fixed;inset:0;z-index:20;display:none;flex-direction:column;
-  background:radial-gradient(1200px 700px at 50% 18%,#24180f 0%,#0a0910 58%,#07060b 100%);
+  background:radial-gradient(780px 640px at 50% 34%,#14110e 0%,#050506 52%,#000 100%);
   color:#f3efe8;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 body.lh-open #lh{display:flex}
