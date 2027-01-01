@@ -59,3 +59,4 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
 Earth maps: made with Natural Earth. Free vector and raster map data @ naturalearthdata.com (public domain).
 
 Earth day map and zoom tiles: land from NASA Earth Observatory / Reto Stöckli, Blue Marble: Next Generation (bathymetry from GEBCO), public domain; relief, coastlines, lakes, rivers and sea-floor depth from Natural Earth (naturalearthdata.com), public domain.
+Earth night map: NASA Earth Observatory Black Marble 2016, public domain.
